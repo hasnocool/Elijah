@@ -93,6 +93,7 @@ U0 ElijahShellHistoryEdited(ElijahShellState *sh) {
 
 // Match a bare command name only when followed by whitespace or end-of-line.
 Bool ElijahShellCommandIs(U8 *line,U8 *name,I64 name_len) {
+  if (StrLen(line)<name_len) return FALSE;
   if (MemCmp(line,name,name_len)) return FALSE;
   return line[name_len]==0 || line[name_len]==' ' || line[name_len]=='\t';
 }
@@ -124,8 +125,8 @@ U0 ElijahShellCommandNames(U8 **names) {
 // longest common prefix; a unique complete command receives a trailing space.
 Bool ElijahShellComplete(U8 *line,I64 cap,I64 *cursor) {
   U8 *names[ELIJAH_SHELL_COMMAND_COUNT];
-  I64 i,j,n,match_count=0,min_len=I64_MAX,common_len,prefix_len;
-  I64 match_idx=-1,tail_len;
+  I64 i,j,n,match_count=0,min_len=ELIJAH_SHELL_LINE_CAP,common_len,prefix_len;
+  I64 match_idx=-1;
   ElijahShellCommandNames(names);
   n=StrLen(line);
   if (*cursor!=n || cap<=n+1) return FALSE;
@@ -133,7 +134,7 @@ Bool ElijahShellComplete(U8 *line,I64 cap,I64 *cursor) {
     if (line[i]==' ' || line[i]=='\\t') return FALSE;
   prefix_len=n;
   for (i=0;i<ELIJAH_SHELL_COMMAND_COUNT;i++) {
-    if (!MemCmp(line,names[i],prefix_len)) {
+    if (StrLen(names[i])>=prefix_len && !MemCmp(line,names[i],prefix_len)) {
       match_count++;
       match_idx=i;
       if (StrLen(names[i])<min_len) min_len=StrLen(names[i]);
@@ -144,7 +145,7 @@ Bool ElijahShellComplete(U8 *line,I64 cap,I64 *cursor) {
   for (j=prefix_len;j<common_len;j++) {
     U8 ch=names[match_idx][j];
     for (i=0;i<ELIJAH_SHELL_COMMAND_COUNT;i++) {
-      if (!MemCmp(line,names[i],prefix_len) && names[i][j]!=ch) {
+      if (StrLen(names[i])>=prefix_len && !MemCmp(line,names[i],prefix_len) && names[i][j]!=ch) {
         common_len=j;
         break;
       }
