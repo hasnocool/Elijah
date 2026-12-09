@@ -140,7 +140,7 @@ src/core/         model types, tokenizer and shared math
 src/inference/    model loader, KV attention and sampler
 src/x86/          SIMD opcodes and assembly notes
 src/ui/           transparent startup banner
-src/shell/        bounded Elijah shell state, history and command aliases
+src/shell/        native line editor, history, completion and autosuggestions
 train/            pretraining and fine-tuning
 weights/          tokenizer and checkpoint
 data/             training text and Q&A
