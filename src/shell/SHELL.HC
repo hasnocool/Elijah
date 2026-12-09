@@ -85,6 +85,12 @@ Bool ElijahShellHistoryDown(ElijahShellState *sh,U8 *line) {
   return TRUE;
 }
 
+// Editing a recalled command starts a new draft on the next history navigation.
+U0 ElijahShellHistoryEdited(ElijahShellState *sh) {
+  sh->history_browsing=FALSE;
+  sh->history_pos=-1;
+}
+
 // Match a bare command name only when followed by whitespace or end-of-line.
 Bool ElijahShellCommandIs(U8 *line,U8 *name,I64 name_len) {
   if (MemCmp(line,name,name_len)) return FALSE;
