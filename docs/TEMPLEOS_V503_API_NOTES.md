@@ -1,0 +1,92 @@
+# TempleOS V5.03 Native API Audit Notes
+
+Status: partial source audit; findings below are grounded in the official public TempleOS V5.03 final snapshot.
+TempleOS repository: https://github.com/cia-foundation/TempleOS
+Audited source revision: `c26482bb6ad3f80106d28504ec5db3c6a360732c`
+Elijah repository baseline: `8fdcf9be524ff8a5139bae72c1f1161e79f909fc`
+
+## 1. Input and editing: reuse DolDoc
+
+### Keyboard events
+
+- `GetKey(&sc, ...)` is used by native input helpers in `Adam/InFile.HC`; callers receive a character and scan-code state separately.
+- `Kernel/SerialDev/Keyboard.HC` defines normal, shifted and control character maps, translates extended scan codes, and tracks Shift/Ctrl/Alt state. Cursor, Home, End, Insert and Delete scan codes are represented.
+- `Kernel/KeyDev.HC` implements the keyboard output-handler chain. Handlers are priority ordered; the standard document handler is registered at `0x80000000`. The source explicitly documents that per-key delivery is slower and that a bulk string path (`PutS`) exists.
+- `Doc/KeyDev.DD` documents the handler chain and user key-hook model. Do not assume every conventional terminal shortcut is free: TempleOS already assigns many combinations.
+
+### Native line editing
+
+- `Adam/DolDoc/DocPutKey.HC` implements `DocPutKey(CDoc *doc, I64 ch, I64 sc)`.
+- Its source contains explicit handling for Home, End, left/right cursor movement, Delete, Backspace and modifier-sensitive editing behavior.
+- `KDDocPutKey()` forwards keyboard input to `DocPutKey(DocPut, ch, scan_code)`.
+- `Adam/DolDoc/MakeDoc.HC` includes `DocPutKey`, `DocPutS`, `DocGet`, and `DocTerm`; it registers `KDDocPutKey/KDDocPutS` with `KeyDevAdd(..., 0x80000000, TRUE)`, assigns `fp_getstr2=&DocGetStr2`, and assigns `fp_doc_put=&DocPut`.
+- `Adam/DolDoc/DocGet.HC` implements `DocGetKey()` using `GetKey()` and `DocRecalc()`; `DocGetStr2()` reads the current document line(s) and returns a string.
+
+**Decision:** do not implement a parallel line editor or cursor renderer in the first shell milestone. The default shell should run in a normal TempleOS user terminal and reuse its native DolDoc editing behavior. Add completion/suggestion behavior only through a verified extension point that does not break existing document editing or key bindings.
+
+### GetS boundary
+
+- `Kernel/KExts.HC` declares `GetS(U8 *buf, I64 size, Bool allow_ext=TRUE)` as an external kernel function.
+- The public HolyC source tree exposes the declaration but the implementation is not located in the audited user-mode source files.
+- Elijah currently calls `GetS(line, 255)` with a 256-byte buffer. The current code therefore relies on the kernel implementation and its default `allow_ext=TRUE`.
+
+**Open item:** trace the exact kernel implementation/behavior of `GetS` from the matching V5.03 kernel source or runtime symbol, including return value, truncation, terminator guarantees, cancellation and extended input behavior. Do not claim these semantics are verified yet.
+
+## 2. Document and window ownership
+
+- `Adam/DolDoc/MakeDoc.HC` wires the document input/output callbacks and the standard keyboard handler.
+- `DocPut` is the active output document callback exposed through `fp_doc_put`; `DocBottom()` is a native document cursor/navigation operation.
+- `Adam/WinMgr.HC` implements the stock window-manager refresh/message loop. It uses scheduler-friendly operations such as `Yield` and `Sleep`; it is not an API to be replaced by a shell-owned polling loop.
+- The shell should remain inside a normal TempleOS terminal/document task. Do not create a custom window manager or a custom framebuffer terminal for the initial implementation.
+- A separate/split shell view is not justified yet. It would add lifecycle and focus complexity without evidence that the normal terminal is insufficient.
+
+**Decision:** use the stock terminal/document and window manager. Keep shell state scoped to the shell task; use normal TempleOS task/window facilities only where a separate task is actually needed.
+
+## 3. Filesystem and current directory
+
+- `DirCur(task=NULL, mem_task=NULL)` returns an allocated copy of the current directory with drive letter (source: `Kernel/BlkDev/DskStrA.HC`).
+- `Cd(...)` is used throughout stock sources to change directory.
+- `FilesFind(mask, flags)` returns a directory-entry tree; `Kernel/BlkDev/DskFind.HC` normalizes a directory context and delegates to the active filesystem implementation.
+- `Doc/FileUtils.DD` documents wildcard masks, including `*`, `?`, semicolon-separated masks, and the home-directory marker.
+
+**Decision:** shell `pwd`, `cd`, and completion must wrap these native facilities rather than invent a filesystem abstraction. Completion should enumerate only on demand and cache candidates for the current directory; never call recursive `FilesFind` on every keypress.
+
+**Open item:** inspect `CDirEntry` ownership/freeing rules, `DirContextNew` path normalization, `Cd` failure behavior, and file-read APIs before implementing `ls`, `cat`, or persistence.
+
+## 4. Consequences for Elijah architecture
+
+The previous proposed `INPUT.HC` editor module is not currently justified. Keep the shell architecture smaller:
+
+- shell lifecycle/state independent of `ElijahSess`;
+- a small command dispatcher/adapters for existing Elijah slash commands;
+- prompt/status rendering using native document output;
+- optional bounded history and completion, implemented only after confirming how they integrate with the active DolDoc input flow;
+- an explicit chat entry/return path that owns the existing model runtime.
+
+Do not replace the stock DolDoc key handler. Do not attach a competing high-priority `KeyDevAdd` hook until its priority, teardown, task scope and interaction with `KDDocPutKey` are proven.
+
+## 5. Source evidence index
+
+All links below are pinned to the audited V5.03 snapshot:
+
+- [Keyboard translation and scan-code maps](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/SerialDev/Keyboard.HC)
+- [Keyboard handler chain and priorities](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KeyDev.HC)
+- [Native DolDoc key editing](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocPutKey.HC)
+- [DolDoc key/string input](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC)
+- [DolDoc registration and callback wiring](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/MakeDoc.HC)
+- [Window manager](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/WinMgr.HC)
+- [Current directory and path context](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskStrA.HC)
+- [File discovery](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskFind.HC)
+- [GetS external declaration](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KExts.HC)
+- [File utility wildcard semantics](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/FileUtils.DD)
+
+## 6. Remaining Milestone 0 work
+
+- [ ] Trace the matching kernel implementation of `GetS` and document its complete contract.
+- [ ] Inspect `DirContextNew`, `Cd`, `CDirEntry` lifetime, file read/write and path normalization.
+- [ ] Finish tracing all Elijah includes and the full startup/teardown failure matrix.
+- [ ] Verify which stock terminal task is the Elijah entry point and how it is launched on the target image.
+- [ ] Test the native DolDoc editor and key bindings in TempleOS V5.03/QEMU.
+- [ ] Define the least invasive way to add Tab completion without overriding native editor behavior.
+- [ ] Decide whether bounded persistent history can be added safely without replacing native editing.
+- [ ] Update the implementation architecture to remove the unnecessary custom line-editor proposal.
