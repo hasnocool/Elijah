@@ -3,7 +3,6 @@
 #include "BPE.HC"
 #include "MODEL.HC"
 #include "BANNER.HC"
-#include "SHELL.HC"
 
 class ElijahSess {
   ElijahModel *m;
@@ -461,6 +460,8 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
   Free(m);
   "$$DKGRAY$$[shutdown clean]$$FG$$\n";
 }
+
+#include "SHELL.HC"
 
 #ifndef ELIJAH_NO_AUTORUN
 ElijahShell;
