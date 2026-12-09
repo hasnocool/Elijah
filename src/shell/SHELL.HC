@@ -14,13 +14,11 @@ U0 ElijahShell() {
     "$$GREEN$$elijah$$FG$$> ";
     GetS(line,sizeof(line));
 
-    if (!line[0])
-      continue;
-
-    if (!StrCmp(line,"exit") || !StrCmp(line,"quit"))
+    if (!line[0]) {
+      // Ignore an empty line.
+    } else if (!StrCmp(line,"exit") || !StrCmp(line,"quit")) {
       break;
-
-    if (!StrCmp(line,"help")) {
+    } else if (!StrCmp(line,"help")) {
       "$$BLUE$$Elijah Shell commands:$$FG$$\n";
       "  $$BROWN$$help$$FG$$       Show this help.\n";
       "  $$BROWN$$elijah$$FG$$     Load the model and enter the existing chat interface.\n";
@@ -28,22 +26,15 @@ U0 ElijahShell() {
       "  $$BROWN$$quit$$FG$$       Alias for exit.\n";
       "The model is not loaded until you enter $$BROWN$$elijah$$FG$$.\n";
       "Inside chat, all existing slash commands remain available; use $$BROWN$$/quit$$FG$$ to return here.\n";
-      continue;
-    }
-
-    if (!StrCmp(line,"elijah") || !StrCmp(line,"chat")) {
+    } else if (!StrCmp(line,"elijah") || !StrCmp(line,"chat")) {
       ElijahChat(80,0.55,20,0.88,1.12);
       "$$DKGRAY$$[returned to Elijah Shell]$$FG$$\n";
-      continue;
-    }
-
-    if (line[0]=='/') {
+    } else if (line[0]=='/') {
       "Slash commands belong to chat mode. Type $$BROWN$$elijah$$FG$$ to enter chat.\n";
-      continue;
+    } else {
+      "$RED$Unknown command:$FG$ %s\n",line;
+      "Type $BROWN$help$FG$ for available commands.\n";
     }
-
-    "$$RED$$Unknown command:$$FG$$ %s\n",line;
-    "Type $$BROWN$$help$$FG$$ for available commands.\n";
   }
 
   "$$DKGRAY$$[Elijah Shell closed]$$FG$$\n";
