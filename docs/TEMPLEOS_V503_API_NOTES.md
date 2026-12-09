@@ -90,3 +90,36 @@ All links below are pinned to the audited V5.03 snapshot:
 - [ ] Define the least invasive way to add Tab completion without overriding native editor behavior.
 - [ ] Decide whether bounded persistent history can be added safely without replacing native editing.
 - [ ] Update the implementation architecture to remove the unnecessary custom line-editor proposal.
+
+## 7. Elijah source dependency and lifecycle trace
+
+Audited Elijah source revision: `main` at `8fdcf9be524ff8a5139bae72c1f1161e79f909fc`.
+
+### Include graph
+
+`src/holyllama.HC` includes, in order:
+
+1. `ELIJAH.HC` — model/tokenizer/runtime structures and constants.
+2. `MATH.HC` — numerical helpers and the linear backend/MP worker implementation; it includes `SIMD.HC`.
+3. `BPE.HC` — tokenizer lifecycle, encode/decode and persistence.
+4. `MODEL.HC` — model/inference allocation, execution and teardown; it includes `HOLYQUANT.HC`, `REFKV.HC` and `SAMPLE.HC`.
+5. `BANNER.HC` — startup banner only.
+
+The repository paths place SIMD at `src/x86/SIMD.HC`; the build/copy layout that makes `#include "SIMD.HC"` resolve must be verified against the actual TempleOS install workflow before changing include paths.
+
+### Existing runtime ownership
+
+- `ElijahChat()` is the current top-level owner. It creates local `BpeTok`, `ElijahModel`, `ElijahSess`, and a 256-byte input buffer.
+- It calls `ElijahBanner()`, loads the tokenizer and checkpoint, checks vocab compatibility, starts MP workers with `LinearInitMP`, allocates the inference activation/KV state, initializes sampling/chat settings, and enters the input/generation loop.
+- On normal `/quit`, it calls `LinearStopMP()`, `ElijahFreeInfer()`, `ElijahFreeModel()`, `BpeFree()`, and frees tokenizer/model allocations.
+- Tokenizer-load, model-load and vocab-mismatch failures have explicit cleanup paths. The audit has not yet verified exception/partial-allocation cleanup if inference allocation or MP startup fails.
+- `ElijahStream()` is synchronous from the chat loop's perspective and writes through `ElijahPrintToken()` unless `quiet` is enabled. It updates the same `ElijahSess` context/KV state used by subsequent turns.
+- `ElijahHandleCmd()` mutates this session for `/reset`, `/raw`, `/sys`, sampling settings and KV backend changes; `/bench` and `/god` allocate temporary inference contexts.
+- The current `#ifndef ELIJAH_NO_AUTORUN` block invokes `ElijahChat(...)` immediately when this file is included unless the build defines the guard.
+
+### Architectural consequence
+
+To make the shell the default without changing inference semantics, later implementation must remove the unconditional chat autorun and give the shell its own entry point. The current `ElijahSess` is a local variable inside `ElijahChat()`; a shell command that needs to enter chat and return while retaining context will require an explicit session lifecycle (initialize, run one or more turns, shutdown) rather than nesting the existing infinite chat loop unchanged.
+
+Do not perform that lifecycle refactor during the native API audit. First specify cleanup behavior for failed MP/inference initialization and decide whether chat state persists when the user returns to shell. The simplest safe first version may make `elijah` enter a chat submode and return to shell only after orderly chat shutdown; preserving the context across mode switches requires a longer-lived session object.
+
