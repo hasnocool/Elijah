@@ -64,7 +64,7 @@ Bool ElijahShellReadLine(ElijahShellState *sh,U8 *prompt,U8 *line,I64 cap) {
   while (!done) {
     // TempleOS InGetKey and native editors use GetKey as a blocking input read.
     ch=GetKey(&sc);
-    if (sc&SCF_KEY_DESC) continue;
+    if (sc&(SCF_KEY_DESC|SCF_KEY_UP)) continue;
 
     if (ch==0) {
       switch (sc.u8[0]) {
