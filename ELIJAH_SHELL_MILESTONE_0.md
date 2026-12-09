@@ -1,6 +1,6 @@
 # Elijah Shell — Milestone 0 Audit and TODO
 
-Status: **AUDIT / PLANNING ONLY — no runtime source changes**
+Status: **STATIC API AUDIT COMPLETE; initial shell entry-point implementation added; V5.03 runtime validation pending**
 Repository: `hasnocool/Elijah`
 Baseline: `main` at `8fdcf9be524ff8a5139bae72c1f1161e79f909fc`
 Scope: native TempleOS V5.03 HolyC application, shell UX, input editing, command dispatch, console/document APIs, and possible window integration.
@@ -47,17 +47,9 @@ No shell-specific source directory, general command-line editor, completion engi
 
 The current prompt is printed with `"User> "`, and input is read with `GetS(line, 255)` into a fixed 256-byte buffer.
 
-This is a basic line-input path, not a Fish/Zsh-quality editor. No in-repository implementation was found for:
-- cursor movement within a line;
-- insertion/deletion in the middle of a line;
-- history traversal or reverse search;
-- tab completion;
-- autosuggestions;
-- multiline editing;
-- key-chord handling;
-- terminal resize/repaint behavior.
+Elijah itself does not implement a separate line editor, but the stock V5.03 input path is richer than this call site first suggests. The kernel disassembly confirms the default `GetS(..., allow_ext=TRUE)` path calls `GetStr`, which dispatches through `fp_getstr2`; the normal DolDoc terminal installs `DocGetStr2`. The native document key handler already supports cursor movement, insertion/deletion, Home/End and other editing operations. Elijah therefore already benefits from the stock editor when run in the normal terminal.
 
-Before replacing `GetS`, inspect its exact stock TempleOS semantics and the available keyboard/input APIs. Do not assume Unix termios, ANSI terminal behavior, POSIX process semantics, or a Linux PTY exists in TempleOS.
+No Elijah-specific command history, reverse search, shell completion, autosuggestions, or alias/config system exists yet. Keep `GetS`; do not create a parallel input loop. The remaining input work is to test the native path in the actual target and then add only the missing shell-specific features through safe document-local extension points. Do not assume Unix termios, ANSI terminal behavior, POSIX process semantics, or a Linux PTY exists in TempleOS.
 
 ### 3.3 Existing command dispatch
 
@@ -269,3 +261,7 @@ The first runtime slice has now been added on this branch:
 **Current shell scope:** this is the lifecycle foundation only. Filesystem commands, aliases, persistent history, completion, and prompt customization are not implemented yet. The existing `ElijahSess` remains stack-local to `ElijahChat()`; context is retained across turns within one chat invocation but not after `/quit` and a later re-entry. No inference implementation or model format was changed.
 
 **Verification status:** GitHub source changes were reviewed after commit, but no TempleOS compiler, QEMU guest, or V5.03 runtime was available in this execution environment. Do not treat this patch as runtime-tested. The next validation must use the documented QEMU packaging steps and verify shell startup without model files, `elijah` lazy loading, native input behavior, chat return, and existing command compatibility. The initialization/MP exception-safe cleanup gaps documented in the API notes remain a separate hardening task before relying on recovery from `OutMem` during chat startup.
+
+### Status correction
+
+The audit is no longer planning-only: the first minimal runtime entry-point separation has been implemented in `src/shell/SHELL.HC` and `src/holyllama.HC`. The API audit itself is source/disassembly-backed, but target runtime validation remains pending. The implementation status and test limitations are recorded in section 10 below.
