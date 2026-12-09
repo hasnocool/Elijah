@@ -239,3 +239,8 @@ The V5.03 input path is now traced through `Kernel/KMain.HC`, `Kernel/KDbg.HC`, 
 
 The lifecycle audit identified resource-stage assumptions in `ElijahAllocInfer`, `ElijahLoad`, `LinearInitMP`, `ElijahBench`, `/god`, and the local `ElijahSess` ownership. These are recorded in `docs/TEMPLEOS_V503_API_NOTES.md`. A staged resource-state/rollback design is now required before extracting reusable chat/session lifecycle.
 
+
+
+### Allocator exception audit update
+
+TempleOS V5.03 `MAlloc` throws `OutMem` rather than returning NULL, and `CAlloc` relies on this behavior. Elijah's gap is missing exception-safe cleanup after partial allocations and partial MP worker creation, not missing NULL checks. The source evidence and consequences are documented in `docs/TEMPLEOS_V503_API_NOTES.md`.
