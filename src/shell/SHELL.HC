@@ -5,7 +5,7 @@
 // Input stays on TempleOS GetS() -> GetStr() -> fp_getstr2 -> DocGetStr2.
 
 U0 ElijahShell() {
-  U8 line[256];
+  U8 line[256],*st,*old_dir;
 
   "$$GREEN$$ELIJAH SHELL$$FG$$  $$DKGRAY$$(model unloaded)$$FG$$\n";
   "Type $$BROWN$$help$$FG$$ for commands.\n";
@@ -26,6 +26,27 @@ U0 ElijahShell() {
       "  $$BROWN$$quit$$FG$$       Alias for exit.\n";
       "The model is not loaded until you enter $$BROWN$$elijah$$FG$$.\n";
       "Inside chat, all existing slash commands remain available; use $$BROWN$$/quit$$FG$$ to return here.\n";
+    } else if (!StrCmp(line,"pwd")) {
+      st=DirCur;
+      if (st) {
+        "%s\\n",st;
+        Free(st);
+      } else
+        "$RED$Unable to read current directory.\\n$FG$";
+    } else if (!StrCmp(line,"cd")) {
+      if (!Cd("~"))
+        "$RED$Unable to change to home directory.\\n$FG$";
+    } else if (!StrNCmp(line,"cd ",3)) {
+      old_dir=DirCur;
+      if (!Cd(line+3)) {
+        if (old_dir) Cd(old_dir);
+        "$RED$Directory change failed; previous directory restored.\\n$FG$";
+      }
+      if (old_dir) Free(old_dir);
+    } else if (!StrCmp(line,"ls")) {
+      Dir("*",FALSE);
+    } else if (!StrNCmp(line,"ls ",3)) {
+      Dir(line+3,FALSE);
     } else if (!StrCmp(line,"elijah") || !StrCmp(line,"chat")) {
       ElijahChat(80,0.55,20,0.88,1.12);
       "$$DKGRAY$$[returned to Elijah Shell]$$FG$$\n";
