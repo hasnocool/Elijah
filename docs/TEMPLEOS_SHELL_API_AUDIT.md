@@ -89,18 +89,19 @@ Inference currently blocks further command entry until generation returns. A res
 
 Preserve the current slash command behavior as a compatibility adapter. New command names should map to the existing implementation rather than duplicate model-setting logic.
 
-## 6. Proposed Stage 1 module boundaries
+## 6. Stage 1 module boundaries and current implementation
 
-Only add these after confirming no equivalent implementation exists:
+The first implementation intentionally consolidates small, related modules instead of creating six files prematurely:
 
-- `src/shell/SHELL.HC`: shell lifecycle and input/dispatch loop.
-- `src/shell/LINEEDIT.HC`: bounded editable line and key translation.
-- `src/shell/HISTORY.HC`: bounded command history, independent from model history.
-- `src/shell/PARSE.HC`: tokenization and quoted arguments; no shell expansion.
-- `src/shell/COMMANDS.HC`: command registry and dispatch adapter.
-- `src/shell/PROMPT.HC`: prompt rendering and safe text output.
+- `src/shell/SHELL.HC`: shell-owned state, bounded history, command-name completion, history suggestions and compatibility normalization.
+- `src/shell/LINEEDIT.HC`: blocking native key read, bounded editing, viewport redraw, prompt styling, safe DolDoc commit, history navigation, Tab and Right-arrow behavior.
+- `src/shell/TESTS.HC`: deterministic shell-core self-tests, exposed as `shelltest`.
 
-Keep the first pass deliberately small. Tab completion and autosuggestions follow only after the editor is stable. Pipes, redirection, environment variables and process execution are not Stage 1 requirements.
+The command registry is currently a fixed command-name list used for completion; command execution intentionally reuses the existing `ElijahHandleCmd()` implementation. A general callback registry and standalone parser are deferred until there is a second application consumer. Prompt rendering is part of the line editor until extraction demonstrates a useful separate boundary.
+
+The editor uses `Raw(ON)` only during the foreground input loop, restores the prior raw state, then commits the accepted prompt and input into DolDoc. It does not install a global `KeyDevAdd` hook. The raw/DolDoc cursor and scrollback interaction still requires interactive V5.03 validation.
+
+Keep pipes, redirection, environment variables and process execution out of Stage 1.
 
 ## 7. Source references
 
