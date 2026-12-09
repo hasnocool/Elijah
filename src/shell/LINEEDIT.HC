@@ -27,7 +27,106 @@ U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor) {
 U0 ElijahShellCommitInput(U8 *prompt,U8 *line) {
   I64 i;
   // Commit input to DolDoc so submitted commands remain in scrollback.
-  DocPrint(NULL,"$$GREEN$$%s$$FG$$",prompt);
+  DocPrint(NULL,"$GREEN$");
+  for (i=0;prompt[i];i++) {
+    if (prompt[i]=='
+  for (i=0;line[i];i++) {
+    if (line[i]=='$') DocPrint(NULL,"$$");
+    else DocPrint(NULL,"%c",line[i]);
+  }
+  DocPrint(NULL,"\n");
+}
+
+// Read and edit one bounded line. TRUE means Enter submitted the line.
+// Escape clears/cancels the current line and returns FALSE.
+Bool ElijahShellReadLine(ElijahShellState *sh,U8 *prompt,U8 *line,I64 cap) {
+  I64 ch,sc,len=0,cursor=0,i;
+  Bool old_raw=Raw(ON),done=FALSE,submitted=FALSE;
+  if (!line || cap<2) {
+    Raw(old_raw);
+    return FALSE;
+  }
+  line[0]=0;
+  ElijahShellDrawInput(prompt,line,len,cursor);
+
+  while (!done) {
+    // TempleOS examples use GetKey(&sc) in blocking foreground input loops.
+    // Key-description events are metadata, not user input.
+    ch=GetKey(&sc);
+    if (sc&SCF_KEY_DESC) continue;
+
+    if (ch==0) {
+      switch (sc.u8[0]) {
+        case SC_CURSOR_LEFT:
+          if (cursor>0) cursor--;
+          break;
+        case SC_CURSOR_RIGHT:
+          if (cursor<len) cursor++;
+          break;
+        case SC_HOME:
+          cursor=0;
+          break;
+        case SC_END:
+          cursor=len;
+          break;
+        case SC_CURSOR_UP:
+          if (ElijahShellHistoryUp(sh,line)) {
+            len=StrLen(line);
+            cursor=len;
+          }
+          break;
+        case SC_CURSOR_DOWN:
+          if (ElijahShellHistoryDown(sh,line)) {
+            len=StrLen(line);
+            cursor=len;
+          }
+          break;
+        case SC_DELETE:
+          if (cursor<len) {
+            for (i=cursor;i<len;i++) line[i]=line[i+1];
+            len--;
+            ElijahShellHistoryEdited(sh);
+          }
+          break;
+      }
+    } else if (ch=='\n' || ch=='\r') {
+      submitted=TRUE;
+      done=TRUE;
+    } else if (ch==CH_BACKSPACE) {
+      if (cursor>0) {
+        for (i=cursor-1;i<len;i++) line[i]=line[i+1];
+        cursor--;
+        len--;
+        ElijahShellHistoryEdited(sh);
+      }
+    } else if (ch==CH_ESC || ch==CH_SHIFT_ESC) {
+      line[0]=0;
+      len=cursor=0;
+      done=TRUE;
+    } else if (Bt(char_bmp_printable,ch) && !(sc&(SCF_CTRL|SCF_ALT))) {
+      if (len<cap-1) {
+        for (i=len;i>cursor;i--) line[i]=line[i-1];
+        line[cursor++]=ch;
+        len++;
+        line[len]=0;
+        ElijahShellHistoryEdited(sh);
+      }
+    }
+
+    if (!done) {
+      line[len]=0;
+      ElijahShellDrawInput(prompt,line,len,cursor);
+    }
+  }
+
+  Raw(old_raw);
+  ElijahShellCommitInput(prompt,line);
+  return submitted;
+}
+) DocPrint(NULL,"$");
+    else DocPrint(NULL,"%c",prompt[i]);
+  }
+  DocPrint(NULL,"$FG$");
   for (i=0;line[i];i++) {
     if (line[i]=='$') DocPrint(NULL,"$$");
     else DocPrint(NULL,"%c",line[i]);
