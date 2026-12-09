@@ -119,7 +119,7 @@ Do not reimplement filesystem/editor commands if native TempleOS functions alrea
 ### A. Establish source and API evidence
 
 - [x] Record the exact Elijah repository commit and TempleOS V5.03 target; pin the upstream TempleOS source revision in `docs/TEMPLEOS_V503_API_NOTES.md`.
-- [ ] Inspect all current UI/input/entry/command/output code and all includes reachable from `src/holyllama.HC`.
+- [x] Trace the direct include graph from `src/holyllama.HC` through core, math/SIMD, tokenizer, inference and banner modules. Remaining work: audit every relevant function path and build/install include resolution.
 - [x] Inspect the stock V5.03 keyboard, DolDoc input/editor, document callback, window-manager, and initial filesystem APIs. See `docs/TEMPLEOS_V503_API_NOTES.md`; GetS internals and several filesystem details remain open.
 - [x] Verify the relevant stock document and window-manager facilities. Use the normal DolDoc terminal and stock WinMgr; no custom window manager is justified.
 - [ ] Determine whether a native terminal-like document/window can be used directly.
@@ -129,7 +129,7 @@ Do not reimplement filesystem/editor commands if native TempleOS functions alrea
 
 ### B. Trace existing application behavior
 
-- [ ] Map startup from `#include "holyllama.HC"` through banner, model/tokenizer loading, MP initialization, prompt, and teardown.
+- [x] Map the normal startup path from `#include "holyllama.HC"` through banner, tokenizer/model loading, MP initialization, prompt, and normal teardown. Exception/partial-allocation cleanup remains open.
 - [ ] Map every `ElijahHandleCmd()` command, accepted syntax, state mutations, output, and failure path.
 - [ ] Trace every `ElijahStream()` caller and document output ownership.
 - [ ] Verify `GetS()` behavior, buffer termination, maximum input, cancellation, and whether it blocks the main loop.
@@ -219,3 +219,11 @@ Key architectural correction: stock TempleOS already provides a native interacti
 The stock keyboard layer exposes character and scan-code data separately, including modifier and navigation-key state. The native window manager remains responsible for refresh and scheduling. Filesystem evidence confirms `DirCur` and `FilesFind` are available; path normalization, entry ownership and persistence contracts still need inspection.
 
 **Milestone 0 remains in progress.** The exact kernel implementation of `GetS` was not located in the audited user-mode sources; only its external declaration was verified. Do not assume its return, truncation, cancellation or buffer-termination semantics. QEMU/TempleOS interactive tests have not been run. No runtime source files have been changed.
+
+### Additional source trace update
+
+The API notes now include the Elijah include graph and session lifecycle trace. In particular, `ElijahChat()` currently owns a stack-local `ElijahSess` and contains the interactive loop; the top-level `#ifndef ELIJAH_NO_AUTORUN` invokes it on include. Making Shell the default therefore requires a later entry-point change and explicit session lifecycle design. The existing `ElijahStream()` and command handlers should remain the inference/session implementation rather than being duplicated.
+
+The include graph also shows `MATH.HC` owns the linear MP worker functions and includes `SIMD.HC`, while `MODEL.HC` includes the quantized KV, reference KV and sampling implementations. The repository stores SIMD under `src/x86`; verify the deployment include layout before moving or rewriting paths.
+
+Milestone 0 is still not complete: exact `GetS` kernel semantics, filesystem ownership/path contracts, failed MP/inference initialization cleanup, target terminal launch behavior, and actual QEMU/TempleOS input tests remain open.
