@@ -85,19 +85,16 @@ Inference state and KV allocations are managed by `ElijahAllocInfer()` / `Elijah
 
 Build an **Elijah Shell application layer**, not a replacement operating system shell or window manager.
 
-Proposed logical modules (names are provisional until the API audit is complete):
+Proposed logical modules (names are provisional; create only where a concrete need exists):
 
-- `src/shell/SHELL.HC`: shell lifecycle and prompt loop.
-- `src/shell/INPUT.HC`: key decoding, line buffer and editing.
-- `src/shell/HISTORY.HC`: bounded in-memory history and optional persistence.
-- `src/shell/COMPLETE.HC`: command/path completion and suggestions.
-- `src/shell/COMMAND.HC`: command registry, parsing and dispatch.
-- `src/shell/PROMPT.HC`: prompt formatting and current-directory display.
-- `src/shell/CONFIG.HC`: aliases and user preferences.
-- `src/shell/RENDER.HC`: shell output and redraw coordination.
+- `src/shell/SHELL.HC`: shell lifecycle and prompt loop, using existing `GetS()` and native document output.
+- `src/shell/COMMAND.HC`: command parsing and dispatch; prefer a small table/dispatcher that adapts existing functionality.
+- `src/shell/HISTORY.HC`: bounded command history, only if native document navigation is insufficient; optional persistence is deferred.
+- `src/shell/COMPLETE.HC`: command/path completion, potentially using `CDoc.user_put_key` as a document-local extension point.
+- `src/shell/CONFIG.HC`: aliases and user preferences, after persistence semantics are tested.
 - `src/shell/ELIJAH_CMD.HC`: adapters to existing model/session commands.
 
-These are proposed boundaries, not permission to create files before the audit proves each module is needed. Prefer fewer modules if TempleOS/HolyC conventions make that simpler.
+Do **not** create a custom `INPUT.HC` line editor or `RENDER.HC` terminal renderer by default. The V5.03 `GetS()` path already reaches `GetStr()` and the active `fp_getstr2` callback; normal DolDoc installs `DocGetStr2`. Use `DocPrint`/the stock document output path. A separate prompt module is unnecessary until the prompt becomes complex. The native callback findings and caveats are in `docs/TEMPLEOS_V503_API_NOTES.md`.
 
 ### Operating modes
 
@@ -253,3 +250,7 @@ The exact V5.03 kernel image has now been disassembled for `GetS` and `GetStr`. 
 ### DolDoc completion extension audit
 
 Found a stock per-document extension point: `CDoc.user_put_key` / `user_put_s`. `DocPutKey` invokes the document callback before native editing and allows it to consume a key; `DocPutS` provides the analogous string callback. A stock Psalmody app demonstrates this mechanism. This is a better candidate for Tab/history integration than a global `KeyDevAdd` hook, but must be tested for callback composition, insertion recursion, and restoration before implementation. See section 11 of `docs/TEMPLEOS_V503_API_NOTES.md`.
+
+### Architecture correction from native input audit
+
+The provisional module list has been reduced. Native `GetS` already routes to `GetStr` and the active input callback; a normal TempleOS terminal therefore uses the DolDoc editor. Native document output is also already available. Do not create a parallel input or terminal-rendering subsystem. Completion/history should be added through a narrowly scoped per-document callback only after target-runtime tests prove it can be composed and restored safely.
