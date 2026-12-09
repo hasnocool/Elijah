@@ -20,7 +20,10 @@ This is a source/documentation audit, not a TempleOS runtime test. The repositor
 - The current application uses `GetS(line, 255)` for the entire input line. It provides a working baseline but does not expose an Elijah-owned editing model.
 - TempleOS keyboard documentation describes the editor as a `GetKey()/PutKey()` loop. `GetKey(&sc, ...)` returns a character/key value and supplies scan-code information through the second argument.
 - Scan codes distinguish cursor keys from printable characters. The cursor scan codes include `SC_CURSOR_LEFT`, `SC_CURSOR_RIGHT`, `SC_CURSOR_UP`, and `SC_CURSOR_DOWN`; Delete and Backspace are distinct.
-- The scan-code value carries modifier flags such as `SCF_SHIFT`, `SCF_CTRL`, and `SCF_ALT`. The low byte identifies the scan-code key; TempleOS also documents an extended byte representation.
+- The scan-code value carries modifier flags such as `SCF_SHIFT`, `SCF_CTRL`, `SCF_ALT`, `SCF_KEY_UP`, and `SCF_KEY_DESC`. The low byte identifies the scan-code key; TempleOS also documents an extended byte representation.
+- The official V5.03 source's `Adam/InFile.HC` implements `InGetKey()` as a wait-for-key helper using the one-argument `GetKey(&sc)` form. `Kernel/EdLite.HC` demonstrates the native editor loop with `GetKey(&sc,FALSE,TRUE)`. The compiler/kernel builtin's optional-argument declaration is not present as ordinary HolyC source in the repository, so this implementation deliberately uses the documented one-argument form rather than guessing the meanings of optional arguments.
+- `Adam/DolDoc/DocGet.HC`'s `DocGetKey()` disables self key descriptions around the read and filters `SCF_KEY_DESC`. The Elijah editor filters `SCF_KEY_DESC` and `SCF_KEY_UP` locally; it does not alter global key settings.
+- The V5.03 keyboard map in `Kernel/SerialDev/Keyboard.HC` and editor code confirm `SC_HOME`, `SC_END`, `SC_DELETE`, and cursor scan codes.
 - `DocGetKey()` is an existing DolDoc-oriented helper, but its implementation has additional document recalculation and escape-handling behavior. It should not be adopted blindly as a generic shell input primitive.
 
 ### Design decision
@@ -51,15 +54,13 @@ Input editing redraw must be tested for cursor placement, line wrapping, termina
 ### Verified facts
 
 - TempleOS uses drive-qualified paths and forward slashes; the current directory and drive are part of the native environment.
-- Native documentation describes `FilesFind(mask, flags)` returning a linked list of `CDirEntry` records. The returned list must be released with `DirEntryDel(root)`.
-- `FUF_JUST_FILES`, `FUF_JUST_DIRS`, `FUF_RECURSE`, and related flags support filtering. `FileFind()` is available for a single matching path.
+- The official V5.03 `Kernel/BlkDev/DskFind.HC` implementation confirms `FilesFind(mask, flags)` returns a `CDirEntry` linked directory tree/list, sorts results, and optionally flattens them. `FUF_JUST_FILES`, `FUF_JUST_DIRS`, `FUF_RECURSE`, and related flags are accepted through `FUG_FILES_FIND`. `FileFind()` is available for a single matching path.
+- Important ownership distinction from `Kernel/BlkDev/DskDirA.HC`: `DirEntryDel(node)` frees only one node and its `full_name`; it does not walk `next` or `sub`. Use `DirTreeDel(root)` for the complete returned tree/list, or manually unlink and free every node. Use `DirTreeDel2` only when `user_data` also needs freeing.
 - `Dir` is a built-in directory listing command, not a shell completion API.
 
 ### Design decision
 
-Do not implement filesystem completion in the first core commit. Later completion should enumerate only the current path component, filter directories/files appropriately, preserve drive/path syntax, and always release the list returned by `FilesFind`. Completion must not recurse by default and must cap candidates to a bounded amount.
-
-Verify the exact `CDirEntry` field names and `FilesFind` flag semantics against TempleOS V5.03 headers before implementing the provider.
+Command-name completion is implemented first. Filesystem completion remains deferred. When added, enumerate only the current path component, do not recurse by default, cap candidates, and release the complete result using `DirTreeDel(root)` (not merely `DirEntryDel(root)`). The V5.03 source confirms `full_name`, `name`, `attr`, `next`, and `sub` are used by the native file-list implementation.
 
 ## 4. Application lifecycle and cleanup
 
@@ -105,6 +106,13 @@ Keep the first pass deliberately small. Tab completion and autosuggestions follo
 
 - Elijah entry point and existing lifecycle: `src/holyllama.HC` at audited main.
 - Elijah banner: `src/ui/BANNER.HC` at audited main.
+- Official V5.03 source commit: https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c
+- `GetKey` usage: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/InFile.HC
+- Native editor loop: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/EdLite.HC
+- DolDoc key-description handling: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC
+- Keyboard scan-code mapping: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/SerialDev/Keyboard.HC
+- FilesFind implementation: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskFind.HC
+- Directory-entry cleanup implementation: https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDirA.HC
 - TempleOS keyboard devices and GetKey/PutKey model: https://tinkeros.github.io/WbTempleOS/LiveHelp/KeyDev.html
 - TempleOS scan-code and character representation: https://tinkeros.github.io/WbTempleOS/Doc/CharOverview.html
 - TempleOS DolDoc grammar and output commands: https://tinkeros.github.io/WbTempleOS/Doc/DolDocOverview.html
@@ -121,8 +129,9 @@ Keep the first pass deliberately small. Tab completion and autosuggestions follo
 - [x] DolDoc output model identified.
 - [x] Native directory enumeration and returned-list cleanup identified.
 - [x] Existing normal shutdown sequence identified.
-- [ ] Exact GetKey polling/blocking semantics verified on TempleOS V5.03.
-- [ ] Exact CDirEntry layout and FilesFind behavior verified against the target V5.03 source.
+- [x] One-argument GetKey foreground wait usage verified from V5.03 InGetKey and editor examples; optional argument meanings remain intentionally unused.
+- [x] Key-description and key-up flags plus navigation scan-code names verified against V5.03 source.
+- [x] FilesFind flags, returned-list shape and correct whole-tree cleanup verified against V5.03 source.
 - [ ] Interactive line editor tested in TempleOS.
 - [ ] Full normal/error shutdown tested in TempleOS.
 
