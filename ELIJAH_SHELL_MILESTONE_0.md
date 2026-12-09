@@ -244,3 +244,8 @@ The lifecycle audit identified resource-stage assumptions in `ElijahAllocInfer`,
 ### Allocator exception audit update
 
 TempleOS V5.03 `MAlloc` throws `OutMem` rather than returning NULL, and `CAlloc` relies on this behavior. Elijah's gap is missing exception-safe cleanup after partial allocations and partial MP worker creation, not missing NULL checks. The source evidence and consequences are documented in `docs/TEMPLEOS_V503_API_NOTES.md`.
+
+### GetS disassembly correction — 2026-12-09
+
+The exact V5.03 kernel image has now been disassembled for `GetS` and `GetStr`. The prior statement that Elijah's direct `GetS` call bypasses DolDoc was incorrect: its default `allow_ext=TRUE` calls `GetStr(NULL,NULL,0)`, which dispatches through `fp_getstr2`. Normal DolDoc installs `DocGetStr2`, so the existing call already uses the stock editor. Preserve `GetS`; no custom input loop is needed. See the corrected call-path and buffer-capacity details in `docs/TEMPLEOS_V503_API_NOTES.md`.
+
