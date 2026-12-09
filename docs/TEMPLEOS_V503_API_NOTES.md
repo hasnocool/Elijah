@@ -167,3 +167,62 @@ Important compatibility behavior: a line beginning with `/` is passed to `Elijah
 
 The `/bench` path copies the session struct but allocates separate inference state; `/god` similarly allocates a temporary context. `/kv` replacement frees the previous inference state only after allocating the new one. Keep these ownership/order properties unless a separately reviewed change proves a safer alternative.
 
+
+## 9. Input call-path correction: `GetS` vs `GetStr`
+
+The first audit correctly identified `GetS` as an external kernel function, but the full stock input call graph adds an important distinction:
+
+1. `Kernel/KMain.HC` initializes `fp_getstr2=&SysGetStr2` as the kernel/debugger fallback.
+2. `Kernel/KDbg.HC` defines `SysGetStr2(I64)`, which reads into a 512-byte stack buffer using `GetS(buf,512,FALSE)`, then returns `StrNew(buf)`.
+3. `Adam/DolDoc/MakeDoc.HC` replaces the callback with `fp_getstr2=&DocGetStr2` when the normal DolDoc terminal is installed.
+4. `Adam/DolDoc/DocGet.HC` implements `DocGetStr2(flags=0)` by calling `DocGetKey(&sc)`; that uses `GetKey()` and the active document editing path. It returns an allocated string from `DocScanLine()` / `StrNew()`, and it handles Escape/Shift-Escape and the `GSF_WITH_NEW_LINE` / `GSF_SHIFT_ESC_EXIT` flags.
+5. The public `GetStr(msg=NULL,dft=NULL,flags=0)` API is declared alongside `GetS` in `Kernel/KernelC.HH`; its active input implementation is selected through `fp_getstr2`.
+
+**Consequence for Elijah:** direct `GetS(line,255)` bypasses the normal `GetStr` callback and therefore bypasses the DolDoc line editor in the normal terminal. The correct integration point to investigate is `GetStr`, not a replacement editor or a custom key hook. Because `GetStr` returns a string pointer, a conversion must account for its ownership and call `Free()` after processing. Do not simply replace `GetS` with `GetStr` until the exact wrapper semantics and the shell's prompt/document context are verified on V5.03.
+
+### What is and is not proven about `GetS`
+
+- The V5.03 public symbol table lists `GetS` as a public kernel function (symbol address `0x1C94B`, code size `0x11B` in the audited image metadata).
+- Its declaration is `GetS(U8 *buf,I64 size,Bool allow_ext=TRUE)`.
+- The only source-level call found in the V5.03 source tree is the debugger fallback `SysGetStr2`, which passes a 512-byte buffer and `allow_ext=FALSE`.
+- The exact implementation body is not present in the public HolyC source tree; it is part of the compiled kernel. The symbol listing is not a substitute for the body.
+
+Therefore return value, exact maximum input length, NUL termination, overflow/truncation, extended-key behavior, cancellation and buffer semantics remain **unverified from source**. Do not infer these from the function name or declaration. Runtime experiments or kernel disassembly against the exact V5.03 image are required before changing or depending on these semantics.
+
+### Input evidence
+
+- [Kernel startup installs the fallback callback](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KMain.HC)
+- [Debugger fallback calls GetS with a 512-byte buffer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KDbg.HC)
+- [Public GetS/GetStr declarations and callback pointer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KernelC.HH)
+- [Normal terminal replaces callback with DocGetStr2](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/MakeDoc.HC)
+- [DocGetStr2 and DocScanLine implementation](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC)
+- [GetS public symbol metadata](https://tinkeros.github.io/WbTempleOS/Home/Web/SymsAlpha.html)
+
+## 10. Elijah initialization and teardown audit
+
+The current `ElijahChat()` startup sequence is:
+
+1. Allocate `BpeTok` and `ElijahModel` records.
+2. Print the banner.
+3. Load tokenizer; on failure free the two records.
+4. Try three model checkpoint paths; on total failure free tokenizer contents and both records.
+5. Verify model/tokenizer vocabulary equality; on mismatch free model contents, tokenizer contents, and both records.
+6. Start the MP pool.
+7. Allocate inference state.
+8. Initialize the stack-local `ElijahSess` and enter the chat loop.
+9. On `/quit`, stop MP workers, free inference state, model contents, tokenizer contents and the two records.
+
+### Lifecycle gaps that must be fixed before shell/session extraction
+
+- `ElijahAllocInfer()` uses `CAlloc`/allocators for the activation buffers and per-layer KV buffers but has no allocation-failure checks or partial-allocation rollback. Its caller assumes it returns a complete state.
+- `ElijahLoad()` validates file metadata/size before its large allocations, but after beginning allocations it has no explicit failure rollback path. Several allocation helpers are assumed to succeed.
+- `LinearInitMP()` marks the global pool active before spawning workers, does not verify every `Spawn()` result, and publishes worker task handles globally. A partial spawn failure is not handled explicitly.
+- `LinearStopMP()` requests worker shutdown and waits with `Yield` until each recorded task is no longer valid. Its correctness assumes worker handles accurately represent successful spawns.
+- `ElijahChat()` has orderly cleanup for normal load failures and normal `/quit`, but no structured single cleanup path for failure after MP startup or partial inference allocation.
+- `ElijahSess` is stack-local to `ElijahChat()`; model, tokenizer, activation and session are not currently reusable across shell mode transitions.
+- The unconditional autorun block calls `ElijahChat()` when the file is included unless `ELIJAH_NO_AUTORUN` is defined. A shell entry point must take ownership of startup and prevent nested autorun.
+- `ElijahFeedStr()` allocates a temporary token buffer; its allocation is not checked. `ElijahBench()` and `/god` allocate temporary inference contexts and assume successful allocation.
+- `ElijahKVCommand()` allocates the replacement inference state before freeing the old state, which is the correct transactional ordering, but it assumes the replacement allocation succeeds.
+- The MP worker loops use `PAUSE` while idle; this is existing inference-worker behavior, not a pattern to copy into the shell input loop.
+
+**Decision:** before extracting the session lifecycle, add a separately reviewed resource-state design: tokenizer-loaded, model-loaded, MP-started, inference-ready, session-active. Every initialization stage must either complete or unwind only the resources it successfully acquired. Do not mix this hardening into the first shell UI patch without tests, because it changes core inference resource ownership.
