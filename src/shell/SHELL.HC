@@ -98,7 +98,7 @@ Bool ElijahShellCommandIs(U8 *line,U8 *name,I64 name_len) {
 }
 
 
-#define ELIJAH_SHELL_COMMAND_COUNT 16
+#define ELIJAH_SHELL_COMMAND_COUNT 17
 
 U0 ElijahShellCommandNames(U8 **names) {
   names[0]="help";
@@ -117,6 +117,7 @@ U0 ElijahShellCommandNames(U8 **names) {
   names[13]="god";
   names[14]="exit";
   names[15]="quit";
+  names[16]="shelltest";
 }
 
 // Complete only the first command token. Ambiguous prefixes extend to their
@@ -206,6 +207,7 @@ Bool ElijahShellNormalize(U8 *line,U8 *out,I64 out_cap) {
   else if (ElijahShellCommandIs(line,"system",6)) { target="/sys"; prefix=6; }
   else if (ElijahShellCommandIs(line,"raw",3)) { target="/raw"; prefix=3; }
   else if (ElijahShellCommandIs(line,"god",3)) { target="/god"; prefix=3; }
+  else if (ElijahShellCommandIs(line,"shelltest",9)) { target="/shelltest"; prefix=9; }
   else if (!StrCmp(line,"exit") || !StrCmp(line,"quit")) {
     ElijahShellCopy(out,"/quit",out_cap);
     return TRUE;
