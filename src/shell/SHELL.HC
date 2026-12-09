@@ -32,8 +32,8 @@ U0 ElijahShell() {
     } else if (line[0]=='/') {
       "Slash commands belong to chat mode. Type $$BROWN$$elijah$$FG$$ to enter chat.\n";
     } else {
-      "$RED$Unknown command:$FG$ %s\n",line;
-      "Type $BROWN$help$FG$ for available commands.\n";
+      "$$RED$$Unknown command:$$FG$$ %s\n",line;
+      "Type $$BROWN$$help$$FG$$ for available commands.\n";
     }
   }
 
