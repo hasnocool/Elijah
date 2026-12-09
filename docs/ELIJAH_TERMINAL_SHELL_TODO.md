@@ -35,13 +35,13 @@ The detailed API audit is in [TEMPLEOS_SHELL_API_AUDIT.md](TEMPLEOS_SHELL_API_AU
 
 ## M1 — Minimal reusable shell core
 
-- [ ] Add a shell state structure containing only line buffer, cursor, history metadata, prompt configuration and command registry reference.
-- [ ] Add a bounded command-history ring buffer; never reuse model token history.
+- [x] Add a bounded shell state structure and fixed-size command-history storage, independent of model state.
+- [x] Add a bounded 32-entry command-history ring buffer; never reuse model token history.
 - [ ] Add a minimal command registry with exact-name matching and an Elijah callback/context.
-- [ ] Add a slash-command compatibility adapter that routes to existing `ElijahHandleCmd()`.
-- [ ] Support bare aliases for existing commands where safe: `help`, `reset`, `stats`, `bench`, `kv`, `simd`, `temperature`, `topk`, `topp`, `system`, `raw`, `exit`.
+- [x] Add a slash-command compatibility adapter that routes to existing `ElijahHandleCmd()`.
+- [x] Support bare aliases for existing commands where safe: `help`, `reset`, `stats`, `bench`, `kv`, `simd`, `temperature`, `topk`, `topp`, `system`, `raw`, `exit`.
 - [ ] Keep argument parsing deliberately limited; preserve the current raw slash-command parser until quoted argument handling is tested.
-- [ ] Replace only the input-loop seam in `ElijahChat()`; do not change generation/model semantics.
+- [x] Route the existing input-loop seam through the adapter while retaining `GetS` pending verified key-editor semantics.
 - [ ] Use a restrained prompt, e.g. `elijah $ `, with black background and clear semantic colors.
 
 ## M2 — Interactive line editor
