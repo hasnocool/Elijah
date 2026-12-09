@@ -219,6 +219,7 @@ U0 ElijahPrintHelp(ElijahSess *s) {
   "  $$BROWN$$/god$$FG$$        Sample a standalone oracle reply\n";
   "  $$BROWN$$/stats$$FG$$      Throughput & KV context telemetry\n";
   "  $$BROWN$$/reset$$FG$$      Clear KV cache\n";
+  "  $$BROWN$$/shelltest$$FG$$ Run shell core self-tests\n";
   "  $$BROWN$$/quit$$FG$$       Shutdown workers & exit\n";
 }
 
