@@ -5,6 +5,7 @@
 #include "BANNER.HC"
 #include "SHELL.HC"
 #include "LINEEDIT.HC"
+#include "TESTS.HC"
 
 class ElijahSess {
   ElijahModel *m;
@@ -290,6 +291,10 @@ U0 ElijahKVCommand(ElijahSess *s,U8 *line) {
 Bool ElijahHandleCmd(ElijahSess *s, U8 *line) {
   F64 dt;
   I64 n, backend;
+  if (!StrCmp(line, "/shelltest")) {
+    ElijahShellSelfTest();
+    return TRUE;
+  }
   if (!StrCmp(line, "/help")) {
     ElijahPrintHelp(s);
     return TRUE;
