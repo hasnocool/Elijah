@@ -120,7 +120,7 @@ Bool ElijahShellNormalize(U8 *line,U8 *out,I64 out_cap) {
   else if (ElijahShellCommandIs(line,"system",6)) { target="/sys"; prefix=6; }
   else if (ElijahShellCommandIs(line,"raw",3)) { target="/raw"; prefix=3; }
   else if (ElijahShellCommandIs(line,"god",3)) { target="/god"; prefix=3; }
-  else if (ElijahShellCommandIs(line,"exit",4) || ElijahShellCommandIs(line,"quit",4)) {
+  else if (!StrCmp(line,"exit") || !StrCmp(line,"quit")) {
     ElijahShellCopy(out,"/quit",out_cap);
     return TRUE;
   } else {
