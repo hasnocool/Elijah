@@ -3,6 +3,7 @@
 #include "BPE.HC"
 #include "MODEL.HC"
 #include "BANNER.HC"
+#include "SHELL.HC"
 
 class ElijahSess {
   ElijahModel *m;
@@ -389,7 +390,8 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
   BpeTok *tok = MAlloc(sizeof(BpeTok));
   ElijahModel *m = MAlloc(sizeof(ElijahModel));
   ElijahSess s;
-  U8 line[256];
+  U8 line[256], shell_line[256];
+  ElijahShellState shell;
   I64 n;
 
   ElijahBanner;
@@ -417,6 +419,8 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
     return;
   }
 
+  ElijahShellInit(&shell);
+
   s.m = m;
   s.tok = tok;
   LinearInitMP;
@@ -441,8 +445,12 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
   while (TRUE) {
     "$$GREEN$$User>$$FG$$ ";
     GetS(line, 255);
-    if (!StrCmp(line, "/quit")) break;
-    if (!(line[0] == '/' && ElijahHandleCmd(&s, line))) {
+    ElijahShellHistoryAdd(&shell,line);
+    if (ElijahShellNormalize(line,shell_line,sizeof(shell_line))) {
+      if (!StrCmp(shell_line,"/quit")) break;
+      if (ElijahHandleCmd(&s,shell_line)) continue;
+    }
+    {
       "$$PURPLE$$God>$$FG$$";
       n = ElijahStream(&s, line, s.max_toks, s.chat_mode, &dt);
       s.total_toks += n;
