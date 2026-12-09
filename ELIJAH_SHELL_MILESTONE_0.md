@@ -118,13 +118,13 @@ Do not reimplement filesystem/editor commands if native TempleOS functions alrea
 
 ### A. Establish source and API evidence
 
-- [ ] Record the exact repository commit and TempleOS V5.03 target.
+- [x] Record the exact Elijah repository commit and TempleOS V5.03 target; pin the upstream TempleOS source revision in `docs/TEMPLEOS_V503_API_NOTES.md`.
 - [ ] Inspect all current UI/input/entry/command/output code and all includes reachable from `src/holyllama.HC`.
-- [ ] Inspect stock TempleOS V5.03 source for keyboard input, key events, line input, screen/document output, cursor positioning, colors, file/directory operations, current-directory state, and native editor invocation.
-- [ ] Identify whether stock `WinMgr`, `Doc`, `DocPut`, `DocTop`, `DocBottom`, `DocRecalc`, `DocPrint`, `DocSprite`, and related facilities are relevant; verify names and semantics rather than assuming them.
+- [x] Inspect the stock V5.03 keyboard, DolDoc input/editor, document callback, window-manager, and initial filesystem APIs. See `docs/TEMPLEOS_V503_API_NOTES.md`; GetS internals and several filesystem details remain open.
+- [x] Verify the relevant stock document and window-manager facilities. Use the normal DolDoc terminal and stock WinMgr; no custom window manager is justified.
 - [ ] Determine whether a native terminal-like document/window can be used directly.
-- [ ] Document supported key codes and whether modifier combinations can be distinguished reliably.
-- [ ] Document filesystem path conventions, directory iteration, file existence, and persistent config/history storage.
+- [x] Verify character/scan-code separation, modifier flags, and extended cursor/navigation scan codes in the stock keyboard source.
+- [ ] Document remaining filesystem contracts (path normalization, `CDirEntry` ownership, `Cd` failure behavior, read/write, persistence); initial `DirCur`/`FilesFind` evidence is recorded.
 - [ ] Record API evidence with source paths and line references in `docs/TEMPLEOS_V503_API_NOTES.md` (or an equivalent existing documentation location).
 
 ### B. Trace existing application behavior
@@ -143,9 +143,9 @@ Do not reimplement filesystem/editor commands if native TempleOS functions alrea
 - [ ] Define command descriptor fields: canonical name, aliases, usage, help text, argument policy, handler, and whether model access is required.
 - [ ] Define parsing/quoting/escaping rules. Avoid pretending to support full Bash syntax in the first release.
 - [ ] Define command precedence for native commands, Elijah commands, aliases, and slash compatibility.
-- [ ] Define input-editor buffer limits and allocation policy.
+- [ ] Reassess editor contract: reuse native DolDoc editing; do not define a parallel line editor unless testing reveals a concrete gap.
 - [ ] Define history bounds, duplicate policy, persistence format, and failure behavior.
-- [ ] Define completion sources and safe behavior when directory enumeration is unavailable.
+- [ ] Define completion integration through a verified DolDoc extension point; avoid a competing key hook until its lifecycle and priority are proven.
 - [ ] Define output ownership and a safe cancellation/interrupt contract.
 - [ ] Define prompt format and configurable prompt tokens.
 - [ ] Define shell-only, chat, and exit lifecycle transitions.
@@ -208,3 +208,14 @@ Do not implement these in Milestone 0:
 7. Optional native document/window presentation if justified by the API audit.
 
 **Current status:** no source code changed by this specification. All target-OS API assumptions remain verification tasks until checked against TempleOS V5.03.
+
+
+## 9. Native API audit update — 2026-12-09
+
+A source-backed partial audit of the official TempleOS V5.03 final snapshot is recorded in `docs/TEMPLEOS_V503_API_NOTES.md` (upstream revision `c26482bb6ad3f80106d28504ec5db3c6a360732c`).
+
+Key architectural correction: stock TempleOS already provides a native interactive DolDoc editor. `DocPutKey` handles cursor movement, Home/End, deletion and other editing; `KDDocPutKey` routes keys into the active document; `MakeDoc.HC` registers the standard key/string handlers and installs `DocGetStr2` as the string-input callback. Consequently, a custom `src/shell/INPUT.HC` line editor is not justified at this stage. The shell should use the normal TempleOS terminal and build completion/suggestions around the native editor only after verifying a safe extension point.
+
+The stock keyboard layer exposes character and scan-code data separately, including modifier and navigation-key state. The native window manager remains responsible for refresh and scheduling. Filesystem evidence confirms `DirCur` and `FilesFind` are available; path normalization, entry ownership and persistence contracts still need inspection.
+
+**Milestone 0 remains in progress.** The exact kernel implementation of `GetS` was not located in the audited user-mode sources; only its external declaration was verified. Do not assume its return, truncation, cancellation or buffer-termination semantics. QEMU/TempleOS interactive tests have not been run. No runtime source files have been changed.
