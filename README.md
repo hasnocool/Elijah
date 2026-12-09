@@ -99,6 +99,8 @@ Cd("E:/");
 #include "holyllama.HC";
 ```
 
+Elijah Shell starts without loading model weights. Type `help` for shell commands, `elijah` to load the model and enter chat, and `exit` to return to the TempleOS command prompt. Inside chat, `/quit` shuts down the existing inference session and returns to the shell.
+
 ---
 
 ## VM RAM Guide
