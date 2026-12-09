@@ -82,7 +82,7 @@ truncate -s 128M elijah_fat.img
 echo '2048,,0c,*' | sfdisk -q elijah_fat.img
 mformat -i elijah_fat.img@@1M -F -c 8 -v ELIJAH ::
 mcopy -i elijah_fat.img@@1M src/holyllama.HC src/core/* src/inference/* \
-  src/x86/* src/ui/* train/* weights/* data/* ::
+  src/x86/* src/ui/* src/shell/* train/* weights/* data/* ::
 ```
 
 3. Boot QEMU (give YaRN `-m 8192`+ to run 12-15 cores without hitting `OutMem`):
@@ -135,11 +135,12 @@ SFT uses 337 Bible Q&A pairs formatted as `System: Speak as God. / User: ... / G
 ## Repo Layout
 
 ```text
-src/holyllama.HC  native chat entry point
+src/holyllama.HC  default shell/application entry point
 src/core/         model types, tokenizer and shared math
 src/inference/    model loader, KV attention and sampler
 src/x86/          SIMD opcodes and assembly notes
 src/ui/           transparent startup banner
+src/shell/        model-independent Elijah Shell
 train/            pretraining and fine-tuning
 weights/          tokenizer and checkpoint
 data/             training text and Q&A
