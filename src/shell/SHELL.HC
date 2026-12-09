@@ -97,7 +97,87 @@ Bool ElijahShellCommandIs(U8 *line,U8 *name,I64 name_len) {
   return line[name_len]==0 || line[name_len]==' ' || line[name_len]=='\t';
 }
 
-// Map ergonomic shell names onto the existing slash-command implementation.
+
+#define ELIJAH_SHELL_COMMAND_COUNT 16
+
+U0 ElijahShellCommandNames(U8 **names) {
+  names[0]="help";
+  names[1]="reset";
+  names[2]="stats";
+  names[3]="bench";
+  names[4]="kv";
+  names[5]="simd";
+  names[6]="temperature";
+  names[7]="topk";
+  names[8]="topp";
+  names[9]="rep";
+  names[10]="len";
+  names[11]="system";
+  names[12]="raw";
+  names[13]="god";
+  names[14]="exit";
+  names[15]="quit";
+}
+
+// Complete only the first command token. Ambiguous prefixes extend to their
+// longest common prefix; a unique complete command receives a trailing space.
+Bool ElijahShellComplete(U8 *line,I64 cap,I64 *cursor) {
+  U8 *names[ELIJAH_SHELL_COMMAND_COUNT];
+  I64 i,j,n,match_count=0,min_len=I64_MAX,common_len,prefix_len;
+  I64 match_idx=-1,tail_len;
+  ElijahShellCommandNames(names);
+  n=StrLen(line);
+  if (*cursor!=n || cap<=n+1) return FALSE;
+  for (i=0;i<n;i++)
+    if (line[i]==' ' || line[i]=='\\t') return FALSE;
+  prefix_len=n;
+  for (i=0;i<ELIJAH_SHELL_COMMAND_COUNT;i++) {
+    if (!MemCmp(line,names[i],prefix_len)) {
+      match_count++;
+      match_idx=i;
+      if (StrLen(names[i])<min_len) min_len=StrLen(names[i]);
+    }
+  }
+  if (!match_count) return FALSE;
+  common_len=min_len;
+  for (j=prefix_len;j<common_len;j++) {
+    U8 ch=names[match_idx][j];
+    for (i=0;i<ELIJAH_SHELL_COMMAND_COUNT;i++) {
+      if (!MemCmp(line,names[i],prefix_len) && names[i][j]!=ch) {
+        common_len=j;
+        break;
+      }
+    }
+    if (common_len==j) break;
+  }
+  for (i=prefix_len;i<common_len && n<cap-1;i++)
+    line[n++]=names[match_idx][i];
+  line[n]=0;
+  *cursor=n;
+  if (match_count==1 && n==StrLen(names[match_idx]) && n<cap-1) {
+    line[n++]=' ';
+    line[n]=0;
+    *cursor=n;
+  }
+  return TRUE;
+}
+
+// Return the newest history suffix whose entry starts with the current input.
+Bool ElijahShellSuggest(ElijahShellState *sh,U8 *line,U8 *suffix,I64 cap) {
+  I64 i,n,idx;
+  suffix[0]=0;
+  if (sh->history_browsing || !line[0] || cap<2) return FALSE;
+  n=StrLen(line);
+  for (i=0;i<sh->history_count;i++) {
+    idx=(sh->history_head+ELIJAH_SHELL_HISTORY_CAP-1-i)%ELIJAH_SHELL_HISTORY_CAP;
+    if (StrLen(sh->history[idx])>n && !MemCmp(sh->history[idx],line,n)) {
+      ElijahShellCopy(suffix,sh->history[idx]+n,cap);
+      return suffix[0]!=0;
+    }
+  }
+  return FALSE;
+}
+\n// Map ergonomic shell names onto the existing slash-command implementation.
 // Unknown non-slash input remains ordinary chat text. Existing slash commands
 // pass through unchanged, preserving the legacy command parser and semantics.
 // Return TRUE when the line is a command or exit request.
