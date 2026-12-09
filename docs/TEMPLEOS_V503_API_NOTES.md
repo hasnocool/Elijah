@@ -247,3 +247,23 @@ The MP spawn path in `Kernel/KTask.HC` allocates each worker task record using `
 Evidence:
 - [MAlloc throws OutMem; CAlloc wrapper](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/Mem/MAllocFree.HC)
 - [Spawn allocates and initializes worker tasks](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC)
+
+## 11. DolDoc per-document extension point for completion
+
+A native extension point exists that is more appropriate than a global `KeyDevAdd` hook:
+
+- `CDoc` in `Kernel/KernelA.HH` exposes `user_put_data`, `user_put_key(CDoc*,U8*,I64 ch,I64 sc)`, and `user_put_s(CDoc*,U8*,U8*)`.
+- `DocPutKey()` in `Adam/DolDoc/DocPutKey.HC` calls `doc->user_put_key` before its normal editing behavior. If the callback returns TRUE, native handling of that key is skipped.
+- `DocPutS()` in `Adam/DolDoc/DocPutS.HC` similarly offers `user_put_s` before default string insertion.
+- Stock `Apps/Psalmody/JukeBox.HC` demonstrates assigning a document-local `user_put_key` callback to a newly created document.
+
+**Design implication:** a Fish-style Tab completion feature can likely be attached to the active terminal document's callback rather than inserting a global keyboard device or replacing `DocGetStr2`. This is a candidate extension point, not yet an implementation decision: Elijah must preserve any existing callback/data, avoid callback recursion when inserting completion text, and restore prior document callback state on every exit path. Test how the standard terminal's `DocPut` is owned and whether changing its callback is appropriate for a command running in that task.
+
+This extension point does not provide persistent history by itself. History should remain a separate bounded shell data structure, with Up/Down handling layered through the document-local callback only after cursor and selection behavior is tested.
+
+Evidence:
+- [CDoc user callbacks](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KernelA.HH)
+- [DocPutKey callback invocation](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocPutKey.HC)
+- [DocPutS callback invocation](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocPutS.HC)
+- [Stock per-document callback example](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Apps/Psalmody/JukeBox.HC)
+
