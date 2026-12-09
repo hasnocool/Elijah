@@ -63,6 +63,7 @@ Elijah loads the same F64 checkpoint in both modes and quantizes the dense weigh
 /raw         Toggle chat template vs raw completion
 /stats       Throughput and KV position
 /reset       Clear KV cache
+/shelltest   Run shell core self-tests
 /quit        Exit
 ```
 
