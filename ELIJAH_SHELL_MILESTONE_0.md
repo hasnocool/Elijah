@@ -254,3 +254,18 @@ Found a stock per-document extension point: `CDoc.user_put_key` / `user_put_s`. 
 ### Architecture correction from native input audit
 
 The provisional module list has been reduced. Native `GetS` already routes to `GetStr` and the active input callback; a normal TempleOS terminal therefore uses the DolDoc editor. Native document output is also already available. Do not create a parallel input or terminal-rendering subsystem. Completion/history should be added through a narrowly scoped per-document callback only after target-runtime tests prove it can be composed and restored safely.
+
+## 10. First runtime change — shell/application separation
+
+The first runtime slice has now been added on this branch:
+
+- Added `src/shell/SHELL.HC` with a small model-independent shell loop.
+- `src/holyllama.HC` includes the shell only after the existing `ElijahChat()` function is defined, then starts `ElijahShell` by default.
+- The shell uses the existing `GetS(line,sizeof(line))` path. It does not implement a second line editor or keyboard hook.
+- Model weights are not loaded at shell startup. Typing `elijah` or `chat` calls the existing `ElijahChat()` with the same inference defaults; `/quit` completes its existing cleanup and returns to the shell.
+- `help`, `exit`, and `quit` are shell commands. Existing slash commands remain in chat mode and their dispatcher has not been changed.
+- The README's guest image copy command now includes `src/shell/*` so the new include is present at the root of the guest volume.
+
+**Current shell scope:** this is the lifecycle foundation only. Filesystem commands, aliases, persistent history, completion, and prompt customization are not implemented yet. The existing `ElijahSess` remains stack-local to `ElijahChat()`; context is retained across turns within one chat invocation but not after `/quit` and a later re-entry. No inference implementation or model format was changed.
+
+**Verification status:** GitHub source changes were reviewed after commit, but no TempleOS compiler, QEMU guest, or V5.03 runtime was available in this execution environment. Do not treat this patch as runtime-tested. The next validation must use the documented QEMU packaging steps and verify shell startup without model files, `elijah` lazy loading, native input behavior, chat return, and existing command compatibility. The initialization/MP exception-safe cleanup gaps documented in the API notes remain a separate hardening task before relying on recovery from `OutMem` during chat startup.
