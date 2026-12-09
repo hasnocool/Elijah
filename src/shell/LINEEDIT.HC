@@ -2,8 +2,8 @@
 // Bounded Elijah-local line editor using TempleOS native key input and raw text output.
 // No global KeyDevAdd hook is installed.
 
-U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor) {
-  I64 i,prompt_len=StrLen(prompt),available,view_start,shown,row_start;
+U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor,U8 *suggestion) {
+  I64 i,prompt_len=StrLen(prompt),available,view_start,shown,row_start,suggest_len,old_attr;
   available=text.cols-prompt_len;
   if (available<1) available=1;
   view_start=0;
@@ -15,9 +15,19 @@ U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor) {
   row_start=text.raw_col;
   for (i=0;i<prompt_len;i++) RawPutChar(prompt[i]);
   for (i=0;i<shown;i++) RawPutChar(line[view_start+i]);
+  suggest_len=0;
+  if (suggestion && cursor==len) {
+    old_attr=Fs->text_attr;
+    Fs->text_attr=BLACK<<4+DKGRAY;
+    while (suggestion[suggest_len] && shown+suggest_len<available) {
+      RawPutChar(suggestion[suggest_len]);
+      suggest_len++;
+    }
+    Fs->text_attr=old_attr;
+  }
   // Clear the rest of the input viewport to remove characters from a longer
   // previous rendering. The viewport never wraps onto a second screen row.
-  for (i=shown;i<available;i++) RawPutChar(' ');
+  for (i=shown+suggest_len;i<available;i++) RawPutChar(' ');
 
   // Raw text cursor positions are linear cell offsets, including wrapped rows.
   text.raw_col=row_start+prompt_len+cursor-view_start;
@@ -41,13 +51,15 @@ U0 ElijahShellCommitInput(U8 *prompt,U8 *line) {
 // Escape clears/cancels the current line and returns FALSE.
 Bool ElijahShellReadLine(ElijahShellState *sh,U8 *prompt,U8 *line,I64 cap) {
   I64 ch,sc,len=0,cursor=0,i;
+  U8 suggestion[ELIJAH_SHELL_LINE_CAP];
   Bool old_raw=Raw(ON),done=FALSE,submitted=FALSE;
   if (!line || cap<2) {
     Raw(old_raw);
     return FALSE;
   }
   line[0]=0;
-  ElijahShellDrawInput(prompt,line,len,cursor);
+  ElijahShellSuggest(sh,line,suggestion,sizeof(suggestion));
+  ElijahShellDrawInput(prompt,line,len,cursor,suggestion);
 
   while (!done) {
     // TempleOS examples use GetKey(&sc) in blocking foreground input loops.
@@ -62,6 +74,13 @@ Bool ElijahShellReadLine(ElijahShellState *sh,U8 *prompt,U8 *line,I64 cap) {
           break;
         case SC_CURSOR_RIGHT:
           if (cursor<len) cursor++;
+          else if (ElijahShellSuggest(sh,line,suggestion,sizeof(suggestion))) {
+            for (i=0;suggestion[i] && len<cap-1;i++)
+              line[len++]=suggestion[i];
+            line[len]=0;
+            cursor=len;
+            ElijahShellHistoryEdited(sh);
+          }
           break;
         case SC_HOME:
           cursor=0;
@@ -115,7 +134,8 @@ Bool ElijahShellReadLine(ElijahShellState *sh,U8 *prompt,U8 *line,I64 cap) {
 
     if (!done) {
       line[len]=0;
-      ElijahShellDrawInput(prompt,line,len,cursor);
+      ElijahShellSuggest(sh,line,suggestion,sizeof(suggestion));
+      ElijahShellDrawInput(prompt,line,len,cursor,suggestion);
     }
   }
 
