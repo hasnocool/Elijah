@@ -49,9 +49,17 @@ Elijah repository baseline: `8fdcf9be524ff8a5139bae72c1f1161e79f909fc`
 - `FilesFind(mask, flags)` returns a directory-entry tree; `Kernel/BlkDev/DskFind.HC` normalizes a directory context and delegates to the active filesystem implementation.
 - `Doc/FileUtils.DD` documents wildcard masks, including `*`, `?`, semicolon-separated masks, and the home-directory marker.
 
-**Decision:** shell `pwd`, `cd`, and completion must wrap these native facilities rather than invent a filesystem abstraction. Completion should enumerate only on demand and cache candidates for the current directory; never call recursive `FilesFind` on every keypress.
+**Verified ownership and behavior:**
 
-**Open item:** inspect `CDirEntry` ownership/freeing rules, `DirContextNew` path normalization, `Cd` failure behavior, and file-read APIs before implementing `ls`, `cat`, or persistence.
+- `FilesFind()` returns a heap-allocated directory-entry tree. Its source comment explicitly requires freeing through `DirEntryDel`, `DirEntryDel2`, `DirTreeDel` or `DirTreeDel2`, depending on the result shape. `Dir()` demonstrates walking a flat list and calling `DirEntryDel` on each entry.
+- `DirContextNew()` saves the current drive and directory, normalizes the supplied mask, and may temporarily change the task's current directory. `DirContextDel()` restores the prior drive/directory by default and frees its saved strings/context.
+- `Cd()` returns a Boolean and handles drive prefixes, root, `.`, `..` and home-directory paths. Its failure behavior is not a transaction guarantee: it can process path components before returning false. Use `DirContextNew/Del` when temporary path context must be restored.
+- `FileRead()` returns a heap-allocated whole-file buffer, writes a trailing NUL in its resident-cache branch, optionally returns the byte size and attributes, and supports compressed files. Caller must free the returned buffer. The source implementation may search parent directories, so do not assume it is a strict current-directory-only read.
+- `FileWrite()` accepts filename, buffer, size, date and attributes, and uses `DirContextNew(..., make_dirs=TRUE)` to resolve/create the parent context.
+
+**Decision:** shell `pwd`, `cd`, `ls`, `cat`, and completion must wrap these native facilities rather than invent a filesystem abstraction. Completion should enumerate only on demand and cache candidates for the current directory; never call recursive `FilesFind` on every keypress. Ensure every `FilesFind` result is released with the matching directory-entry/tree deletion function and every `FileRead` buffer is freed.
+
+**Open item:** test these contracts on the target runtime and verify the exact path behavior of `FileNameAbs`, drive selection and persistence locations before implementing config/history writes.
 
 ## 4. Consequences for Elijah architecture
 
@@ -122,4 +130,13 @@ The repository paths place SIMD at `src/x86/SIMD.HC`; the build/copy layout that
 To make the shell the default without changing inference semantics, later implementation must remove the unconditional chat autorun and give the shell its own entry point. The current `ElijahSess` is a local variable inside `ElijahChat()`; a shell command that needs to enter chat and return while retaining context will require an explicit session lifecycle (initialize, run one or more turns, shutdown) rather than nesting the existing infinite chat loop unchanged.
 
 Do not perform that lifecycle refactor during the native API audit. First specify cleanup behavior for failed MP/inference initialization and decide whether chat state persists when the user returns to shell. The simplest safe first version may make `elijah` enter a chat submode and return to shell only after orderly chat shutdown; preserving the context across mode switches requires a longer-lived session object.
+
+
+### Filesystem source evidence
+
+- [Directory context save/restore and mask normalization](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDirContext.HC)
+- [Cd path handling and stock Dir listing cleanup](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDirB.HC)
+- [FileRead/FileWrite allocation and path handling](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskFile.HC)
+- [FilesFind result ownership and FileFind behavior](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskFind.HC)
+- [Absolute path construction](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskStrA.HC)
 
