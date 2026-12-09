@@ -82,7 +82,7 @@ truncate -s 128M elijah_fat.img
 echo '2048,,0c,*' | sfdisk -q elijah_fat.img
 mformat -i elijah_fat.img@@1M -F -c 8 -v ELIJAH ::
 mcopy -i elijah_fat.img@@1M src/holyllama.HC src/core/* src/inference/* \
-  src/x86/* src/ui/* train/* weights/* data/* ::
+  src/x86/* src/ui/* src/shell/* train/* weights/* data/* ::
 ```
 
 3. Boot QEMU (give YaRN `-m 8192`+ to run 12-15 cores without hitting `OutMem`):
