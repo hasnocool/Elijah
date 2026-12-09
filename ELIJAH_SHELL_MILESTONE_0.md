@@ -249,3 +249,7 @@ TempleOS V5.03 `MAlloc` throws `OutMem` rather than returning NULL, and `CAlloc`
 
 The exact V5.03 kernel image has now been disassembled for `GetS` and `GetStr`. The prior statement that Elijah's direct `GetS` call bypasses DolDoc was incorrect: its default `allow_ext=TRUE` calls `GetStr(NULL,NULL,0)`, which dispatches through `fp_getstr2`. Normal DolDoc installs `DocGetStr2`, so the existing call already uses the stock editor. Preserve `GetS`; no custom input loop is needed. See the corrected call-path and buffer-capacity details in `docs/TEMPLEOS_V503_API_NOTES.md`.
 
+
+### DolDoc completion extension audit
+
+Found a stock per-document extension point: `CDoc.user_put_key` / `user_put_s`. `DocPutKey` invokes the document callback before native editing and allows it to consume a key; `DocPutS` provides the analogous string callback. A stock Psalmody app demonstrates this mechanism. This is a better candidate for Tab/history integration than a global `KeyDevAdd` hook, but must be tested for callback composition, insertion recursion, and restoration before implementation. See section 11 of `docs/TEMPLEOS_V503_API_NOTES.md`.
