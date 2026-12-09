@@ -232,3 +232,10 @@ Filesystem audit update: stock `FilesFind` returns an allocated directory-entry 
 
 
 The existing command compatibility contract is now documented in `docs/TEMPLEOS_V503_API_NOTES.md`, including the `/fast` KV aliases, numeric clamps, temporary inference contexts for `/bench` and `/god`, outer-loop-only `/quit`, and the current behavior where unknown slash-prefixed input falls through as a model prompt. The new shell dispatcher must preserve that legacy behavior or make a deliberate, documented compatibility change.
+
+### Input/lifecycle audit update
+
+The V5.03 input path is now traced through `Kernel/KMain.HC`, `Kernel/KDbg.HC`, `Kernel/KernelC.HH`, `Adam/DolDoc/MakeDoc.HC`, and `Adam/DolDoc/DocGet.HC`. Normal TempleOS startup replaces the kernel fallback callback with `DocGetStr2`; direct Elijah `GetS()` therefore bypasses the native document editor. The intended integration point is `GetStr()`, but prompt rendering and ownership must be runtime-verified before code changes. Exact `GetS` implementation is compiled into the kernel and is not present in the public HolyC source tree.
+
+The lifecycle audit identified resource-stage assumptions in `ElijahAllocInfer`, `ElijahLoad`, `LinearInitMP`, `ElijahBench`, `/god`, and the local `ElijahSess` ownership. These are recorded in `docs/TEMPLEOS_V503_API_NOTES.md`. A staged resource-state/rollback design is now required before extracting reusable chat/session lifecycle.
+
