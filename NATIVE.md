@@ -23,7 +23,7 @@ Sampled tokens/s. Two boots per build, nine runs per cell per boot. Drop the fir
 
 ## Run it
 
-Include `holyllama.HC` to start Elijah Shell. The shell does not load model weights; type `elijah` to enter the existing chat runtime, then check for `HolyQuant Q8 KV` in its banner. Use `/quit` to return to the shell. To preserve the former chat-first startup, define `ELIJAH_AUTORUN_CHAT` before including the file.
+Include `holyllama.HC` to start Elijah Shell. The shell does not load model weights; type `elijah` to enter the existing chat runtime, then check for `HolyQuant Q8 KV` in its banner. Use `/quit` to return to the shell.
 
 ```text
 /bench             short, console on
