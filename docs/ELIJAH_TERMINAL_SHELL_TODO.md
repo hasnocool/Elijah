@@ -25,11 +25,11 @@ The detailed API audit is in [TEMPLEOS_SHELL_API_AUDIT.md](TEMPLEOS_SHELL_API_AU
 
 ## M0 — API verification
 
-- [ ] Verify `GetKey(&scan_code, ...)` exact semantics and whether it blocks or polls.
-- [ ] Verify key-up/key-description behavior and arrow/Home/End/Delete/Backspace scan codes on V5.03.
-- [ ] Verify how the active task receives input and how output redraw interacts with the current DolDoc document.
-- [ ] Verify `CDirEntry` fields and `FilesFind` flags against V5.03 source.
-- [ ] Verify `DirEntryDel(root)` ownership and behavior for empty results.
+- [x] Verify one-argument `GetKey(&scan_code)` foreground wait usage from V5.03 `InGetKey` and native editor examples. Optional argument meanings remain unused because the builtin signature is not exposed in ordinary source.
+- [x] Verify key-up/key-description flags and cursor/Home/End/Delete/Backspace scan codes against V5.03 source.
+- [x] Verify the foreground task input pattern and DolDoc key-description filtering.
+- [x] Verify `FilesFind` flags and directory-entry fields against V5.03 source.
+- [x] Verify ownership: `DirEntryDel` frees one node; `DirTreeDel` frees the full returned list/tree.
 - [ ] Confirm startup failure and normal cleanup paths; add one cleanup path only if it improves existing safety.
 - [ ] Record the tested TempleOS build/runtime and exact commands used.
 
@@ -46,22 +46,24 @@ The detailed API audit is in [TEMPLEOS_SHELL_API_AUDIT.md](TEMPLEOS_SHELL_API_AU
 
 ## M2 — Interactive line editor
 
-- [ ] Fixed-capacity line buffer initially compatible with the current 255-byte input.
-- [ ] Printable insertion at cursor.
-- [ ] Backspace and Delete.
-- [ ] Left/Right, Home/End.
-- [ ] Enter submits; Escape clears current input.
-- [ ] Up/Down history navigation with preservation of the current draft.
-- [ ] Correct redraw after edits, wrapping and cursor movement.
-- [ ] Ignore key-description and key-up events where required by verified API semantics.
-- [ ] No busy polling; use a supported blocking key-read or event wait.
+- [x] Fixed-capacity line buffer compatible with the current 255-byte input.
+- [x] Printable insertion at cursor.
+- [x] Backspace and Delete.
+- [x] Left/Right, Home/End.
+- [x] Enter submits; Escape cancels current input.
+- [x] Up/Down history navigation with preservation of the current draft.
+- [x] Horizontal viewport redraw keeps long lines on one row.
+- [x] Ignore key-description and key-up events.
+- [x] No busy polling; use the one-argument foreground GetKey read.
 
 ## M3 — Fish/Zsh usability
 
-- [ ] Tab completion for registered command names.
-- [ ] Later filesystem completion through bounded `FilesFind` enumeration.
-- [ ] Optional grey autosuggestion from prior history; Right accepts, Tab completes.
+- [x] Tab completion for registered command names; ambiguous prefixes extend to their longest common prefix.
+- [ ] Later filesystem completion through bounded `FilesFind` enumeration and `DirTreeDel` cleanup.
+- [x] Grey autosuggestion from prior history; Right accepts, Tab completes.
 - [ ] Reverse history search only after basic history navigation is stable.
+
+- [x] Add `shelltest` self-test command for deterministic history, alias, completion and suggestion checks. Run it inside TempleOS before treating those tests as passed.
 
 ## M4 — Compatibility and extraction readiness
 
@@ -73,15 +75,16 @@ The detailed API audit is in [TEMPLEOS_SHELL_API_AUDIT.md](TEMPLEOS_SHELL_API_AU
 
 ## Acceptance tests
 
-1. Enter ordinary chat text and verify the same model response path is used.
-2. Run every existing slash command and compare behavior to pre-shell behavior.
-3. Edit a line in the middle, delete characters, move to ends and submit.
-4. Navigate history without changing the model conversation history.
-5. Type literal dollar signs and control-like text; confirm no DolDoc command injection.
-6. Test empty line, maximum-length line, repeated Up/Down, Escape and clean exit.
-7. Test startup failure at tokenizer load, checkpoint load and inference allocation.
-8. Test normal shutdown after generation and after command-only use.
-9. Verify no extra worker/task leaks and no unbounded history growth.
+1. Run `shelltest` inside TempleOS and verify deterministic shell-core checks pass.
+2. Enter ordinary chat text and verify the same model response path is used.
+3. Run every existing slash command and compare behavior to pre-shell behavior.
+4. Edit a line in the middle, delete characters, move to ends and submit.
+5. Navigate history without changing the model conversation history.
+6. Type literal dollar signs and control-like text; confirm no DolDoc command injection.
+7. Test empty line, maximum-length line, repeated Up/Down, Escape and clean exit.
+8. Test startup failure at tokenizer load, checkpoint load and inference allocation.
+9. Test normal shutdown after generation and after command-only use.
+10. Verify no extra worker/task leaks and no unbounded history growth.
 
 ## Deferred
 
