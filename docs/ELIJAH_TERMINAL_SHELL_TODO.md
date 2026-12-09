@@ -41,8 +41,8 @@ The detailed API audit is in [TEMPLEOS_SHELL_API_AUDIT.md](TEMPLEOS_SHELL_API_AU
 - [x] Add a slash-command compatibility adapter that routes to existing `ElijahHandleCmd()`.
 - [x] Support bare aliases for existing commands where safe: `help`, `reset`, `stats`, `bench`, `kv`, `simd`, `temperature`, `topk`, `topp`, `system`, `raw`, `exit`.
 - [ ] Keep argument parsing deliberately limited; preserve the current raw slash-command parser until quoted argument handling is tested.
-- [x] Route the existing input-loop seam through the adapter while retaining `GetS` pending verified key-editor semantics.
-- [ ] Use a restrained prompt, e.g. `elijah $ `, with black background and clear semantic colors.
+- [x] Replace the `GetS` input seam with the Elijah-local native line editor; retain existing command and inference dispatch.
+- [x] Use a restrained `elijah $ ` prompt with a green prompt, bright input and subdued grey autosuggestion.
 
 ## M2 — Interactive line editor
 
