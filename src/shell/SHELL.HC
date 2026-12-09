@@ -35,15 +35,15 @@ U0 ElijahShell() {
         "%s\n",st;
         Free(st);
       } else
-        "$$RED$$Unable to read current directory.\\n$$FG$$";
+        "$$RED$$Unable to read current directory.\n$$FG$$";
     } else if (!StrCmp(line,"cd")) {
       if (!Cd("~"))
-        "$$RED$$Unable to change to home directory.\\n$$FG$$";
+        "$$RED$$Unable to change to home directory.\n$$FG$$";
     } else if (!StrNCmp(line,"cd ",3)) {
       old_dir=DirCur;
       if (!Cd(line+3)) {
         if (old_dir) Cd(old_dir);
-        "$$RED$$Directory change failed; previous directory restored.\\n$$FG$$";
+        "$$RED$$Directory change failed; previous directory restored.\n$$FG$$";
       }
       if (old_dir) Free(old_dir);
     } else if (!StrCmp(line,"ls")) {
