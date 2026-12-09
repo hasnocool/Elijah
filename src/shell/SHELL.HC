@@ -21,7 +21,10 @@ U0 ElijahShell() {
     } else if (!StrCmp(line,"help")) {
       "$$BLUE$$Elijah Shell commands:$$FG$$\n";
       "  $$BROWN$$help$$FG$$       Show this help.\n";
-      "  $$BROWN$$elijah$$FG$$     Load the model and enter the existing chat interface.\n";
+      "  $BROWN$elijah$FG$     Load the model and enter the existing chat interface.\n";
+      "  $BROWN$pwd$FG$        Print the current directory.\n";
+      "  $BROWN$cd [path]$FG$  Change directory (no path returns home).\n";
+      "  $BROWN$ls [mask]$FG$ List files in the current directory.\n";
       "  $$BROWN$$exit$$FG$$       Return to the TempleOS command prompt.\n";
       "  $$BROWN$$quit$$FG$$       Alias for exit.\n";
       "The model is not loaded until you enter $$BROWN$$elijah$$FG$$.\n";
