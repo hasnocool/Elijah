@@ -130,8 +130,8 @@ Do not reimplement filesystem/editor commands if native TempleOS functions alrea
 ### B. Trace existing application behavior
 
 - [x] Map the normal startup path from `#include "holyllama.HC"` through banner, tokenizer/model loading, MP initialization, prompt, and normal teardown. Exception/partial-allocation cleanup remains open.
-- [ ] Map every `ElijahHandleCmd()` command, accepted syntax, state mutations, output, and failure path.
-- [ ] Trace every `ElijahStream()` caller and document output ownership.
+- [x] Map every existing `ElijahHandleCmd()` command, aliases, syntax, state mutations and outer-loop `/quit` behavior. Remaining failure-path review is tied to initialization/cleanup analysis.
+- [x] Trace `ElijahStream()` callers (`/bench`, `/god`, and the main chat loop) and document synchronous output/session ownership.
 - [ ] Verify `GetS()` behavior, buffer termination, maximum input, cancellation, and whether it blocks the main loop.
 - [ ] Identify all global mutable state touched by inference, workers, input, and rendering.
 - [ ] Verify cleanup on every model/tokenizer/inference initialization failure path.
@@ -230,3 +230,5 @@ Milestone 0 is still not complete: exact `GetS` kernel semantics, filesystem own
 
 Filesystem audit update: stock `FilesFind` returns an allocated directory-entry list/tree with documented `DirEntryDel`/`DirTreeDel` cleanup; `DirContextNew/Del` save and restore the prior path context; `Cd` returns a Boolean but should not be treated as an atomic transaction; `FileRead` returns an allocated whole-file buffer and `FileWrite` resolves/creates parent context. Full evidence and ownership notes are in `docs/TEMPLEOS_V503_API_NOTES.md`.
 
+
+The existing command compatibility contract is now documented in `docs/TEMPLEOS_V503_API_NOTES.md`, including the `/fast` KV aliases, numeric clamps, temporary inference contexts for `/bench` and `/god`, outer-loop-only `/quit`, and the current behavior where unknown slash-prefixed input falls through as a model prompt. The new shell dispatcher must preserve that legacy behavior or make a deliberate, documented compatibility change.
