@@ -214,10 +214,11 @@ The current `ElijahChat()` startup sequence is:
 
 ### Lifecycle gaps that must be fixed before shell/session extraction
 
-- `ElijahAllocInfer()` uses `CAlloc`/allocators for the activation buffers and per-layer KV buffers but has no allocation-failure checks or partial-allocation rollback. Its caller assumes it returns a complete state.
-- `ElijahLoad()` validates file metadata/size before its large allocations, but after beginning allocations it has no explicit failure rollback path. Several allocation helpers are assumed to succeed.
-- `LinearInitMP()` marks the global pool active before spawning workers, does not verify every `Spawn()` result, and publishes worker task handles globally. A partial spawn failure is not handled explicitly.
-- `LinearStopMP()` requests worker shutdown and waits with `Yield` until each recorded task is no longer valid. Its correctness assumes worker handles accurately represent successful spawns.
+- TempleOS `MAlloc()` does not return NULL on out-of-memory in the audited V5.03 allocator: the assembly implementation throws the `OutMem` exception. `CAlloc()` immediately calls `MemSet` on the returned pointer, relying on that throw behavior. Elijah's allocation helpers therefore do not use nullable allocation checks; the missing protection is exception-safe unwinding, not NULL checking.
+- `ElijahAllocInfer()` performs many sequential allocations for activation buffers and per-layer KV state. If an allocation throws `OutMem`, there is no local catch/rollback for already acquired buffers.
+- `ElijahLoad()` validates file metadata/size before its large allocations, but an `OutMem` thrown after allocation begins has no local cleanup path for the file buffer, temporary matrix, or already-created model tensors.
+- `LinearInitMP()` marks the global pool active before spawning workers. `Spawn()` allocates the task record with `CAlloc`, so it can throw `OutMem`; an exception partway through worker creation can leave the global pool marked active and already-created workers running. There is no staged rollback around the spawn loop.
+- `LinearStopMP()` requests worker shutdown and waits with `Yield` until each recorded task is no longer valid. Its correctness assumes worker handles accurately represent successful spawns; the wait is a deliberate worker-termination join, not a shell input polling strategy.
 - `ElijahChat()` has orderly cleanup for normal load failures and normal `/quit`, but no structured single cleanup path for failure after MP startup or partial inference allocation.
 - `ElijahSess` is stack-local to `ElijahChat()`; model, tokenizer, activation and session are not currently reusable across shell mode transitions.
 - The unconditional autorun block calls `ElijahChat()` when the file is included unless `ELIJAH_NO_AUTORUN` is defined. A shell entry point must take ownership of startup and prevent nested autorun.
@@ -226,3 +227,13 @@ The current `ElijahChat()` startup sequence is:
 - The MP worker loops use `PAUSE` while idle; this is existing inference-worker behavior, not a pattern to copy into the shell input loop.
 
 **Decision:** before extracting the session lifecycle, add a separately reviewed resource-state design: tokenizer-loaded, model-loaded, MP-started, inference-ready, session-active. Every initialization stage must either complete or unwind only the resources it successfully acquired. Do not mix this hardening into the first shell UI patch without tests, because it changes core inference resource ownership.
+
+### Allocator exception evidence and correction
+
+The V5.03 allocator source `Kernel/Mem/MAllocFree.HC` shows `_MALLOC` throws the `OutMem` exception when page allocation fails. The HolyC `CAlloc` wrapper calls `MAlloc` and then `MemSet` without checking for NULL. Therefore, the earlier wording about missing allocation-failure checks should not imply that these functions return NULL. The real lifecycle gap is exception safety: if `OutMem` is caught at the application boundary, all successfully acquired resources and worker tasks must be unwound in reverse acquisition order. If it is not caught, the exception escapes the current Elijah function and TempleOS task-level exception handling takes over.
+
+The MP spawn path in `Kernel/KTask.HC` allocates each worker task record using `CAlloc` and then initializes its task state. `LinearInitMP` must therefore be treated as a potentially throwing multi-step initialization. A robust refactor needs a worker-start count (or equivalent recorded handles) and rollback that signals/stops and joins only workers actually created before resetting the global state.
+
+Evidence:
+- [MAlloc throws OutMem; CAlloc wrapper](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/Mem/MAllocFree.HC)
+- [Spawn allocates and initializes worker tasks](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC)
