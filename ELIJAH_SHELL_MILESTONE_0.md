@@ -227,3 +227,6 @@ The API notes now include the Elijah include graph and session lifecycle trace. 
 The include graph also shows `MATH.HC` owns the linear MP worker functions and includes `SIMD.HC`, while `MODEL.HC` includes the quantized KV, reference KV and sampling implementations. The repository stores SIMD under `src/x86`; verify the deployment include layout before moving or rewriting paths.
 
 Milestone 0 is still not complete: exact `GetS` kernel semantics, filesystem ownership/path contracts, failed MP/inference initialization cleanup, target terminal launch behavior, and actual QEMU/TempleOS input tests remain open.
+
+Filesystem audit update: stock `FilesFind` returns an allocated directory-entry list/tree with documented `DirEntryDel`/`DirTreeDel` cleanup; `DirContextNew/Del` save and restore the prior path context; `Cd` returns a Boolean but should not be treated as an atomic transaction; `FileRead` returns an allocated whole-file buffer and `FileWrite` resolves/creates parent context. Full evidence and ownership notes are in `docs/TEMPLEOS_V503_API_NOTES.md`.
+
