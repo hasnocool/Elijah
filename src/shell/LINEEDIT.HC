@@ -4,7 +4,7 @@
 
 U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor,U8 *suggestion) {
   I64 i,prompt_len=StrLen(prompt),available,view_start,shown,row_start,suggest_len,old_attr;
-  available=text.cols-prompt_len;
+  available=text.cols-prompt_len-1;
   if (available<1) available=1;
   view_start=0;
   if (cursor>=available) view_start=cursor-available+1;
@@ -13,7 +13,10 @@ U0 ElijahShellDrawInput(U8 *prompt,U8 *line,I64 len,I64 cursor,U8 *suggestion) {
 
   RawPutChar('\r');
   row_start=text.raw_col;
+  old_attr=Fs->text_attr;
+  Fs->text_attr=BLACK<<4+GREEN;
   for (i=0;i<prompt_len;i++) RawPutChar(prompt[i]);
+  Fs->text_attr=old_attr;
   for (i=0;i<shown;i++) RawPutChar(line[view_start+i]);
   suggest_len=0;
   if (suggestion && cursor==len) {
