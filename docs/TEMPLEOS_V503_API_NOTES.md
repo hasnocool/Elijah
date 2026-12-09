@@ -196,6 +196,10 @@ The official V5.03 kernel image `0000Boot/0000Kernel.BIN.C` was fetched at the p
 
 Elijah declares `U8 line[256]` but calls `GetS(line,255)`. Because `size` is the destination capacity and the maximum copied payload is `size-1`, this currently stores at most 254 input bytes plus NUL, leaving one byte of the 256-byte array unused. A future, separately tested cleanup may pass `sizeof(line)` to allow 255 payload bytes. This is not a reason to change the input API.
 
+### Disassembly coordinates
+
+The pinned image's symbol metadata gives `GetS` at kernel address `0x1C94B` with size `0x11B`, and `GetStr` at `0x1C8CB` with size `0x79`. In the relocatable kernel image, the code bytes were extracted using the image's `0x7C00` load base (file offset = symbol address minus `0x7C00`). Both bodies begin with the expected x86-64 function prologue. In `GetS`, the relative call at function offset `0x3D` resolves exactly to the `GetStr` symbol, independently confirming the default path described above. The `GetStr` body loads and indirectly calls the `fp_getstr2` function pointer.
+
 ### Disassembly provenance
 
 - Kernel image: [`0000Boot/0000Kernel.BIN.C`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/0000Boot/0000Kernel.BIN.C)
