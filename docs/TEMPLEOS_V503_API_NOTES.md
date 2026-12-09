@@ -140,3 +140,30 @@ Do not perform that lifecycle refactor during the native API audit. First specif
 - [FilesFind result ownership and FileFind behavior](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskFind.HC)
 - [Absolute path construction](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskStrA.HC)
 
+## 8. Existing Elijah command compatibility trace
+
+The dispatcher in `src/holyllama.HC` is string-based and operates on the live `ElijahSess`. Preserve these behaviors when adapting commands into a shell registry:
+
+| Input | Existing behavior |
+|---|---|
+| `/help` | Prints command help. |
+| `/reset` | Resets KV/context position and token-history count. |
+| `/raw` | Toggles chat/raw mode and resets context/history. |
+| `/sys <text>` | Replaces the system prompt and resets context/history. |
+| `/stats` | Prints cumulative token throughput and context/worker telemetry. |
+| `/kv`, `/kv q8`, `/kv f64` | Reports or switches KV backend; switching allocates a new inference state and clears context/history. Q8 requires SSE2. |
+| `/fast`, `/fast on`, `/fast off` | Compatibility aliases for the KV selection path. |
+| `/simd`, `/simd auto`, `/simd scalar`, `/simd sse2`, `/simd avx2`, `/simd avx512` | Reports or selects SIMD backend, rejecting unavailable levels. |
+| `/temp <number>` | Clamps temperature to 0–5. |
+| `/topk <integer>` | Clamps Top-K to 1–vocabulary size. |
+| `/topp <number>` | Clamps Top-P to 0.05–1.0. |
+| `/rep <number>` | Clamps repetition penalty to 1.0–2.5. |
+| `/len <integer>` | Clamps generation length to 1–sequence length. |
+| `/bench [quiet|long|longquiet]` | Creates a temporary session/inference allocation for benchmarking; does not intentionally replace the live context. |
+| `/god` | Creates a temporary inference context for an oracle response; adds generated token/time totals to the live session telemetry. |
+| `/quit` | Not handled by `ElijahHandleCmd`; the outer `ElijahChat` loop checks it and then shuts down MP/inference/model/tokenizer resources. |
+
+Important compatibility behavior: a line beginning with `/` is passed to `ElijahHandleCmd`; if it returns FALSE, the line is treated as a normal model prompt. A future shell must not accidentally reinterpret an unknown legacy slash command as a destructive shell command. Preserve the legacy fallback or explicitly announce a compatibility change.
+
+The `/bench` path copies the session struct but allocates separate inference state; `/god` similarly allocates a temporary context. `/kv` replacement frees the previous inference state only after allocating the new one. Keep these ownership/order properties unless a separately reviewed change proves a safer alternative.
+
