@@ -168,35 +168,45 @@ Important compatibility behavior: a line beginning with `/` is passed to `Elijah
 The `/bench` path copies the session struct but allocates separate inference state; `/god` similarly allocates a temporary context. `/kv` replacement frees the previous inference state only after allocating the new one. Keep these ownership/order properties unless a separately reviewed change proves a safer alternative.
 
 
-## 9. Input call-path correction: `GetS` vs `GetStr`
+## 9. Input call-path verification: `GetS` already reaches DolDoc
 
-The first audit correctly identified `GetS` as an external kernel function, but the full stock input call graph adds an important distinction:
+**Correction to the initial audit:** direct `GetS()` does not necessarily bypass the DolDoc editor. The default third argument is `allow_ext=TRUE`, and the actual V5.03 kernel implementation confirms that this path calls `GetStr(NULL,NULL,0)`.
 
-1. `Kernel/KMain.HC` initializes `fp_getstr2=&SysGetStr2` as the kernel/debugger fallback.
-2. `Kernel/KDbg.HC` defines `SysGetStr2(I64)`, which reads into a 512-byte stack buffer using `GetS(buf,512,FALSE)`, then returns `StrNew(buf)`.
-3. `Adam/DolDoc/MakeDoc.HC` replaces the callback with `fp_getstr2=&DocGetStr2` when the normal DolDoc terminal is installed.
-4. `Adam/DolDoc/DocGet.HC` implements `DocGetStr2(flags=0)` by calling `DocGetKey(&sc)`; that uses `GetKey()` and the active document editing path. It returns an allocated string from `DocScanLine()` / `StrNew()`, and it handles Escape/Shift-Escape and the `GSF_WITH_NEW_LINE` / `GSF_SHIFT_ESC_EXIT` flags.
-5. The public `GetStr(msg=NULL,dft=NULL,flags=0)` API is declared alongside `GetS` in `Kernel/KernelC.HH`; its active input implementation is selected through `fp_getstr2`.
+The official V5.03 kernel image `0000Boot/0000Kernel.BIN.C` was fetched at the pinned source revision and the `GetS` and `GetStr` machine-code bodies were disassembled. This is stronger evidence than the declaration alone.
 
-**Consequence for Elijah:** direct `GetS(line,255)` bypasses the normal `GetStr` callback and therefore bypasses the DolDoc line editor in the normal terminal. The correct integration point to investigate is `GetStr`, not a replacement editor or a custom key hook. Because `GetStr` returns a string pointer, a conversion must account for its ownership and call `Free()` after processing. Do not simply replace `GetS` with `GetStr` until the exact wrapper semantics and the shell's prompt/document context are verified on V5.03.
+### Verified `GetS` behavior
 
-### What is and is not proven about `GetS`
+- Public signature: `GetS(U8 *buf,I64 size,Bool allow_ext=TRUE)`.
+- If the destination pointer is NULL or `size == 0`, the function returns 0 without reading input.
+- With the default `allow_ext=TRUE`, it calls `GetStr(NULL,NULL,0)`.
+- It obtains the returned string length, copies the complete string when it fits, or copies at most `size-1` bytes when it does not fit.
+- It writes a terminating NUL at the end of the copied string (including explicitly at `buf[size-1]` on the truncation path).
+- It returns the length of the string actually stored in `buf`.
+- With `allow_ext=FALSE`, it takes a separate lower-level character-input path with explicit Enter and Backspace handling; this is not the path Elijah currently uses.
 
-- The V5.03 public symbol table lists `GetS` as a public kernel function (symbol address `0x1C94B`, code size `0x11B` in the audited image metadata).
-- Its declaration is `GetS(U8 *buf,I64 size,Bool allow_ext=TRUE)`.
-- The only source-level call found in the V5.03 source tree is the debugger fallback `SysGetStr2`, which passes a 512-byte buffer and `allow_ext=FALSE`.
-- The exact implementation body is not present in the public HolyC source tree; it is part of the compiled kernel. The symbol listing is not a substitute for the body.
+### Verified `GetStr` callback behavior
 
-Therefore return value, exact maximum input length, NUL termination, overflow/truncation, extended-key behavior, cancellation and buffer semantics remain **unverified from source**. Do not infer these from the function name or declaration. Runtime experiments or kernel disassembly against the exact V5.03 image are required before changing or depending on these semantics.
+- The disassembled `GetStr` loads and invokes the function pointer `fp_getstr2`.
+- `Kernel/KMain.HC` initializes that pointer to `SysGetStr2` as a fallback.
+- `Adam/DolDoc/MakeDoc.HC` replaces it with `DocGetStr2` when the normal DolDoc terminal is installed.
+- `DocGetStr2` uses `DocGetKey` and the active document editing path. It returns an allocated string from `DocScanLine`/related allocation helpers.
+- Consequently, Elijah's current `GetS(line,255)` call with the default `allow_ext=TRUE` already uses the normal DolDoc editor in the normal TempleOS terminal. **Do not replace it with a custom line editor or a competing key hook.**
 
-### Input evidence
+### Buffer-size detail in current Elijah code
 
-- [Kernel startup installs the fallback callback](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KMain.HC)
-- [Debugger fallback calls GetS with a 512-byte buffer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KDbg.HC)
-- [Public GetS/GetStr declarations and callback pointer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KernelC.HH)
-- [Normal terminal replaces callback with DocGetStr2](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/MakeDoc.HC)
-- [DocGetStr2 and DocScanLine implementation](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC)
-- [GetS public symbol metadata](https://tinkeros.github.io/WbTempleOS/Home/Web/SymsAlpha.html)
+Elijah declares `U8 line[256]` but calls `GetS(line,255)`. Because `size` is the destination capacity and the maximum copied payload is `size-1`, this currently stores at most 254 input bytes plus NUL, leaving one byte of the 256-byte array unused. A future, separately tested cleanup may pass `sizeof(line)` to allow 255 payload bytes. This is not a reason to change the input API.
+
+### Disassembly provenance
+
+- Kernel image: [`0000Boot/0000Kernel.BIN.C`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/0000Boot/0000Kernel.BIN.C)
+- Public symbol metadata: [`GetS` and `GetStr`](https://tinkeros.github.io/WbTempleOS/Home/Web/SymsAlpha.html)
+- Declarations and callback pointer: [`Kernel/KernelC.HH`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KernelC.HH)
+- Fallback callback initialization: [`Kernel/KMain.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KMain.HC)
+- Fallback implementation: [`Kernel/KDbg.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KDbg.HC)
+- Normal DolDoc callback registration: [`Adam/DolDoc/MakeDoc.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/MakeDoc.HC)
+- Native editor callback: [`Adam/DolDoc/DocGet.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC)
+
+**Remaining runtime check:** run Elijah on the exact V5.03 target and verify prompt rendering, cursor behavior, history behavior (if any), long-line truncation, Enter, Escape, Shift-Escape and input when the normal DolDoc callback is not installed. Static disassembly verifies the kernel path; it does not prove every launch environment installs the DolDoc callback.
 
 ## 10. Elijah initialization and teardown audit
 
