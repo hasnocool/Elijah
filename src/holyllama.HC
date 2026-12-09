@@ -4,6 +4,7 @@
 #include "MODEL.HC"
 #include "BANNER.HC"
 #include "SHELL.HC"
+#include "LINEEDIT.HC"
 
 class ElijahSess {
   ElijahModel *m;
@@ -443,9 +444,10 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
     ElijahKVName(s.act->fast_kv), LinearBackendName(g_lin_simd), ELIJAH_SEQ, g_lin_ncores, tS - t_load;
 
   while (TRUE) {
-    "$$GREEN$$User>$$FG$$ ";
-    GetS(line, 255);
+    if (!ElijahShellReadLine(&shell,"elijah $ ",line,sizeof(line)))
+      continue;
     ElijahShellHistoryAdd(&shell,line);
+    if (!line[0]) continue;
     if (ElijahShellNormalize(line,shell_line,sizeof(shell_line))) {
       if (!StrCmp(shell_line,"/quit")) break;
       if (ElijahHandleCmd(&s,shell_line)) continue;
