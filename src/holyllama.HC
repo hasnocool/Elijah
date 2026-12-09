@@ -463,9 +463,5 @@ U0 ElijahChat(I64 max_toks=80, F64 temp=0.55, I64 top_k=20, F64 top_p=0.88, F64 
 }
 
 #ifndef ELIJAH_NO_AUTORUN
-#ifdef ELIJAH_AUTORUN_CHAT
-ElijahChat(80, 0.55, 20, 0.88, 1.12);
-#else
 ElijahShell;
-#endif
 #endif
