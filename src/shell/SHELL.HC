@@ -21,10 +21,10 @@ U0 ElijahShell() {
     } else if (!StrCmp(line,"help")) {
       "$$BLUE$$Elijah Shell commands:$$FG$$\n";
       "  $$BROWN$$help$$FG$$       Show this help.\n";
-      "  $BROWN$elijah$FG$     Load the model and enter the existing chat interface.\n";
-      "  $BROWN$pwd$FG$        Print the current directory.\n";
-      "  $BROWN$cd [path]$FG$  Change directory (no path returns home).\n";
-      "  $BROWN$ls [mask]$FG$ List files in the current directory.\n";
+      "  $$BROWN$$elijah$$FG$$     Load the model and enter the existing chat interface.\n";
+      "  $$BROWN$$pwd$$FG$$        Print the current directory.\n";
+      "  $$BROWN$$cd [path]$$FG$$  Change directory (no path returns home).\n";
+      "  $$BROWN$$ls [mask]$$FG$$ List files in the current directory.\n";
       "  $$BROWN$$exit$$FG$$       Return to the TempleOS command prompt.\n";
       "  $$BROWN$$quit$$FG$$       Alias for exit.\n";
       "The model is not loaded until you enter $$BROWN$$elijah$$FG$$.\n";
@@ -32,18 +32,18 @@ U0 ElijahShell() {
     } else if (!StrCmp(line,"pwd")) {
       st=DirCur;
       if (st) {
-        "%s\\n",st;
+        "%s\n",st;
         Free(st);
       } else
-        "$RED$Unable to read current directory.\\n$FG$";
+        "$$RED$$Unable to read current directory.\\n$$FG$$";
     } else if (!StrCmp(line,"cd")) {
       if (!Cd("~"))
-        "$RED$Unable to change to home directory.\\n$FG$";
+        "$$RED$$Unable to change to home directory.\\n$$FG$$";
     } else if (!StrNCmp(line,"cd ",3)) {
       old_dir=DirCur;
       if (!Cd(line+3)) {
         if (old_dir) Cd(old_dir);
-        "$RED$Directory change failed; previous directory restored.\\n$FG$";
+        "$$RED$$Directory change failed; previous directory restored.\\n$$FG$$";
       }
       if (old_dir) Free(old_dir);
     } else if (!StrCmp(line,"ls")) {
