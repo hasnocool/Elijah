@@ -253,7 +253,7 @@ The first runtime slice has now been added on this branch:
 
 - Added `src/shell/SHELL.HC` with a small model-independent shell loop.
 - `src/holyllama.HC` includes the shell only after the existing `ElijahChat()` function is defined, then starts `ElijahShell` by default.
-- The shell uses the existing `GetS(line,sizeof(line))` path. It does not implement a second line editor or keyboard hook.
+- The shell uses the existing `GetS(line,sizeof(line))` path. It does not implement a second line editor or keyboard hook. Its initial native commands are `help`, `pwd`, `cd [path]`, `ls [mask]`, `elijah`/`chat`, and `exit`/`quit`; `pwd` frees the allocated `DirCur` result, `ls` delegates to `Dir`, and failed `cd` attempts restore the previous directory where available.
 - Model weights are not loaded at shell startup. Typing `elijah` or `chat` calls the existing `ElijahChat()` with the same inference defaults; `/quit` completes its existing cleanup and returns to the shell.
 - `help`, `exit`, and `quit` are shell commands. Existing slash commands remain in chat mode and their dispatcher has not been changed.
 - The README's guest image copy command now includes `src/shell/*` so the new include is present at the root of the guest volume.
